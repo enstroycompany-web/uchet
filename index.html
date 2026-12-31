@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8">
 <title>Мой учёт</title>
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' blob: data:;connect-src 'self';worker-src 'self';object-src 'none';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';img-src 'self' blob: data:;connect-src 'self';worker-src 'self';object-src 'none';base-uri 'none';form-action 'none'">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Мой учёт"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#1240e0">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
@@ -130,10 +130,14 @@ dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:m
 <div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b bad" id="b-del">Удалить</button><button type="button" class="b" id="b-x">Закрыть</button></div></form></dialog>
 <dialog id="sd" aria-labelledby="st"><form id="sf"><h2 id="st">Как делить прибыль</h2><label>Партнёр (пусто — не делить)<input id="s-name" autocomplete="off"></label><label>Его доля, %<input id="s-pc" inputmode="decimal" autocomplete="off"></label>
 <p class="bad" id="s-err" role="alert" style="font-size:14px;margin-top:8px"></p><div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b" id="s-x">Закрыть</button></div></form></dialog>
-<style>.ph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}.ph button{border:0;padding:0;background:none;aspect-ratio:3/4;border-radius:10px;overflow:hidden}.ph img{width:100%;height:100%;object-fit:cover;display:block}#x-img{display:block;width:100%;max-height:46vh;object-fit:contain;background:var(--soft);border-radius:10px;margin-top:10px}</style>
-<dialog id="xd" aria-labelledby="xt"><form id="xf"><h2 id="xt">Чек</h2><img id="x-img" alt="Фото чека"><label>Что и сколько<input id="x-say" autocomplete="off" placeholder="продукты 14 200"></label><p class="bad" id="x-err" role="alert" style="font-size:14px;margin-top:8px"></p>
-<div class="row" style="margin-top:10px"><button class="b p g">Записать</button><button type="button" class="b bad" id="x-del">Удалить фото</button><button type="button" class="b" id="x-x">Позже</button></div></form></dialog>
-<dialog id="kd" aria-labelledby="kt"><h2 id="kt">Резервная копия</h2><p class="mute" style="margin-top:8px">Записи хранятся только в этом телефоне. Сохраняйте копию раз в неделю в «Файлы» или iCloud.</p><p class="mute" id="k-last" style="margin-top:8px"></p>
+<style>.ph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}.ph button{border:0;padding:0;background:none;aspect-ratio:3/4;border-radius:10px;overflow:hidden}.ph img{width:100%;height:100%;object-fit:cover;display:block}#x-img{display:block;width:100%;max-height:20vh;object-fit:contain;background:var(--soft);border-radius:10px;margin-top:10px}</style>
+<dialog id="xd" aria-labelledby="xt"><form id="xf"><h2 id="xt" tabindex="-1" autofocus style="outline:0">Чек</h2><p id="x-st" class="mute" role="status" style="margin-top:6px"></p><img id="x-img" alt="Фото чека">
+<div id="x-one"><label>Сумма, ₸<input id="x-sum" inputmode="decimal" autocomplete="off"></label><div class="row" id="x-ch" style="flex-wrap:wrap;margin-top:8px"></div>
+<label>Что купили<input id="x-note" autocomplete="off"></label><label>Дата<input id="x-date" type="date"></label></div>
+<div id="x-ops" style="margin-top:10px"></div><label><span id="x-cl">Категория</span><select id="x-cat"></select></label>
+<p class="bad" id="x-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<button class="b p" style="width:100%;margin-top:10px">Записать</button><div class="row" style="margin-top:8px"><button type="button" class="b g" id="x-x">Позже</button><button type="button" class="b bad g" id="x-del">Удалить фото</button></div></form></dialog>
+<dialog id="kd" aria-labelledby="kt"><h2 id="kt">Резервная копия</h2><p class="mute" style="margin-top:8px">Записи хранятся только в этом телефоне. Сохраняйте копию раз в неделю в «Файлы» или iCloud.</p><p class="mute" id="k-last" style="margin-top:8px"></p><p class="mute" id="k-ocr" style="margin-top:8px"></p>
 <button class="b p" id="k-save" style="width:100%;margin-top:14px">Сохранить копию</button><button class="b" id="k-load" style="width:100%;margin-top:10px">Загрузить копию</button><button class="b" id="k-x" style="width:100%;margin-top:10px">Закрыть</button><input type="file" id="k-file" accept=".json,application/json" hidden></dialog>
 <dialog id="ld" aria-labelledby="lt"><form id="lf"><h2 id="lt">Лимит расходов на месяц</h2><label>Сумма, ₸ (пусто — без лимита)<input id="l-amt" inputmode="decimal" autocomplete="off"></label><div class="row" style="margin-top:16px"><button class="b p g">Сохранить</button><button type="button" class="b" id="l-x">Закрыть</button></div></form></dialog>
 
@@ -141,5 +145,6 @@ dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:m
 <script src="logic.js"></script>
 <script src="talk.js"></script>
 <script src="art.js"></script>
+<script src="scan.js"></script>
 <script src="app.js"></script>
 </body></html>
