@@ -12,7 +12,7 @@ function receipt(text,today){const L=text.split('\n').map(s=>s.replace(/\s+/g,' 
  const total=L.some(s=>LABEL[0][0].test(s));
  if(!total&&head.some(Boolean)){const ops=[];let d='';L.forEach((s,i)=>{if(head[i]){d=head[i];return}if(!d||SKIP.test(s))return;const a=amounts(s).filter(x=>x.sign&&(x.form||x.v>=10)).pop();if(!a)return;
    let who='';for(let k=i+1;k<L.length&&k<i+4&&!head[k];k++){if(amounts(L[k]).some(x=>x.sign))break;const m=L[k].match(/(?:^|[^А-Яа-яЁё])([А-ЯЁӘҒҚҢӨҰҮІ][а-яёәғқңөұүһі]{2,}(?:\s+[А-ЯЁӘҒҚҢӨҰҮІ][а-яёәғқңөұүһі]*\.?)?)/);if(m&&!/^(Клиент|Казр|Кавр|Карт|Перевод|Покупк)/.test(m[1])){who=m[1].trim();break}}
-   ops.push({amount:a.v,date:d,note:who||'Операция',type:a.plus?'in':'out'})});if(ops.length>1)return{ops,sure:true,all:[]}}
+   ops.push({amount:a.v,date:d,note:who||(typeof tr==='function'?tr('Операция'):'Операция'),type:a.plus?'in':'out'})});if(ops.length>1)return{ops,sure:true,all:[]}}
  let best=0,sum=0;const all=[];const add=v=>{if(v>=1&&!all.includes(v))all.push(v)};
  L.forEach((s,i)=>{const w=(LABEL.find(([r])=>r.test(s))||[])[1]||0,skip=SKIP.test(s)&&w<3;let a=skip?[]:amounts(s).filter(x=>x.form||x.sign||w);if(w===3&&!a.length&&L[i+1]&&!SKIP.test(L[i+1]))a=amounts(L[i+1]);if(!a.length)return;const v=a[a.length-1].v;if(w>=2&&v>=10&&(w>best||w===best&&(w===3||v>sum))){best=w;sum=v}a.forEach(x=>add(x.v))});
  const sg=L.filter(s=>!SKIP.test(s)).flatMap(amounts).filter(x=>x.sign&&(x.form||x.v>=50)).map(x=>x.v);

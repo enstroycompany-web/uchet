@@ -2,7 +2,28 @@
 const END='(?=$|[\\s,.!?])',MONTHS='январ феврал март апрел ма июн июл август сентябр октябр ноябр декабр'.split(' ');
 const NUMW={один:1,одну:1,одна:1,два:2,две:2,три:3,четыре:4,пять:5,шесть:6,семь:7,восемь:8,девять:9,десять:10,полтора:1.5};
 const tidy=s=>s.replace(/\s+/g,' ').replace(/^[\s,.;:–—-]+|[\s,;:–—-]+$/g,'').trim();
-const norm=s=>tidy(s.replace(/миллион[а-яё]*/gi,'млн').replace(/(^|\s)(один|одну|одна|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)(?=\s+(?:д[не]|нед|мес|тыс|млн))/gi,(_,a,w)=>a+NUMW[w.toLowerCase()]));
+const norm=s=>tidy(kz(s).replace(/миллион[а-яё]*/gi,'млн').replace(/(^|\s)(один|одну|одна|два|две|три|четыре|пять|шесть|семь|восемь|девять|десять)(?=\s+(?:д[не]|нед|мес|тыс|млн))/gi,(_,a,w)=>a+NUMW[w.toLowerCase()]));
+// Казахские даты, время и числа переводим в знакомый программе вид. Эти слова всё равно убираются из текста записи.
+const KN={бір:1,екі:2,үш:3,төрт:4,бес:5,алты:6,жеті:7,сегіз:8,тоғыз:9,он:10},KM='қаңтар ақпан наурыз сәуір мамыр маусым шілде тамыз қыркүйек қазан қараша желтоқсан'.split(' '),RM='января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
+const KD={дүйсенбі:'понедельник',сейсенбі:'вторник',сәрсенбі:'среду',бейсенбі:'четверг',жұма:'пятницу',сенбі:'субботу',жексенбі:'воскресенье'},KP={таңғы:'утра',түскі:'дня',кешкі:'вечера',түнгі:'ночи'},KU={күн:'день',апта:'неделю',ай:'месяц',жыл:'год'};
+// Казахские слова, набранные русскими буквами
+const FOLD=[['карыз(?=[а-яғқңі]*)','қарыз'],['қарызга','қарызға'],['кайтар','қайтар'],['мын(?![а-яё])','мың'],['ертен(?=$|\\s|г)','ертең'],['буг[иі]н','бүгін'],['канша','қанша'],['маган','маған'],['тамак','тамақ'],['жалакы','жалақы'],['кунге','күнге'],['кун(?![а-яё])','күн'],['аптага','аптаға'],['айга(?![а-яё])','айға'],['п[аә]тер','пәтер'],['д[аә]р[иі](?=$|\\s|г|х|қ)','дәрі'],['азык','азық'],['тулик','түлік'],['тускі|туски','түскі'],['колма-?\\s?кол','қолма-қол'],['жалга\\s+бер','жалға бер'],['сагат','сағат'],['тамақка','тамаққа']];
+function kz(t){const r=(re,f)=>{t=t.replace(new RegExp(re,'gi'),f)},B='(^|\\s)',KE='(?=$|[\\s,.!?])',low=x=>x.toLowerCase();
+ for(const[k,v]of FOLD)r('(^|[\\s\\d-])(?:'+k+')',(m,a)=>a+(/[А-ЯЁӘҚ]/.test(m.trim()[0]||'')?v[0].toUpperCase()+v.slice(1):v));if(!/\d/.test(t)&&/қарыз/i.test(t))r(B+'ким(ге)?'+KE,(_,a,g)=>a+'кім'+(g||''));
+ r(B+'('+Object.keys(KN).join('|')+')(?=\\s+(?:күн|апта|ай(?:ға|дан|\\s)|жыл|мың|млн|миллион))',(_,a,w)=>a+KN[low(w)]);
+ r(B+'(таңғы|түскі|кешкі|түнгі)\\s+(?:сағат\\s+)?(\\d{1,2})(?::(\\d\\d))?\\s*-?\\s*(?:де|да|те|та)'+KE,(_,a,p,h,m)=>`${a}в ${h}${m?':'+m:''} ${KP[low(p)]}`);
+ r(B+'сағат\\s+(\\d{1,2})(?:[:.](\\d\\d))?(?:\\s*-?\\s*(?:де|да|те|та|ге|ға|ке|қа))?'+KE,(_,a,h,m)=>`${a}в ${h}${m?':'+m:''}`);
+ r(B+'(\\d{1,2})(?::(\\d\\d))?\\s*-\\s*(?:де|да|те|та)'+KE,(_,a,h,m)=>`${a}в ${h}${m?':'+m:''}`);r(B+'(\\d{1,2}):(\\d\\d)\\s*(?:де|да|те|та)'+KE,(_,a,h,m)=>`${a}в ${h}:${m}`);
+ r(B+'(?:әр\\s+айдың|ай\\s+сайын|әр\\s+ай(?:да)?)\\s+(\\d{1,2})(?:\\s*-?\\s*[шс]?[іы](?:не|на|нде|нда)?(?:\\s+(?:күні|жұлдызында))?|\\s+(?:күні|жұлдызында))'+KE,'$1каждое $2 число');
+ r(B+'(\\d{1,2})\\s*-?\\s*с?[іы](?:не|на|нде|нда)?\\s+күні'+KE,'$1$2 числа');r(B+'(?:ай\\s+сайын|әр\\s+ай(?:да)?)'+KE,'$1каждый месяц');
+ r(B+'(\\d{1,2})(?:\\s*-?\\s*[шс]?[іы])?\\s+('+KM.join('|')+')[а-яғқңі]*(?:\\s+(?:күні|дейін))?'+KE,(_,a,d,m)=>`${a}${d} ${RM[KM.indexOf(low(m))]}`);
+ r(B+'('+KM.join('|')+')[нтд][ыі]ң\\s+(\\d{1,2})(?:\\s*-?\\s*[а-яі]{1,5})?(?:\\s+(?:күні|дейін))?'+KE,(_,a,m,d)=>`${a}${d} ${RM[KM.indexOf(low(m))]}`);
+ r(B+'(\\d{1,2}\\.\\d{1,2}(?:\\.\\d{2,4})?)\\s*-?\\s*(?:ға|ге|қа|ке|де|да|не|на)(?:\\s+дейін)?'+KE,'$1$2');
+ r(B+'(?:(\\d+)\\s+)?(күн|апта|ай|жыл)(?:нан|нен|дан|ден)\\s+(?:кейін|соң)'+KE,(_,a,n,u)=>`${a}через ${n||1} ${KU[low(u)]}`);
+ for(const[k,v]of[['бүрсігүні|арғы\\s+күні','послезавтра'],['алдыңғы\\s+күні|алдыңгүні','позавчера'],['ертең(?:ге)?(?:\\s+дейін)?','завтра'],['бүгін(?:ге)?(?:\\s+дейін)?','сегодня'],['кеше','вчера']])r(B+'(?:'+k+')'+KE,'$1'+v);
+ r(B+'(дүйсенбі|сейсенбі|сәрсенбі|бейсенбі|жексенбі|сенбі|жұма)(?:(?:де|да|ге|ға)(?:\\s+дейін)?|\\s+күні(?:не)?(?:\\s+дейін)?)'+KE,(_,a,d)=>`${a}в ${KD[low(d)]}`);
+ r('(\\d|мың|млн|миллион|теңге)\\s*-?\\s*(?:ға|ге|қа|ке|нан|нен|тан|тен|дан|ден|ны|ні|ды|ді|ты|ті)'+KE,'$1');
+ return t}
 const addDays=(s,n)=>{const[y,m,d]=s.split('-').map(Number);return iso(new Date(y,m-1,d+n))};
 const addMonths=(s,n)=>{const[y,m,d]=s.split('-').map(Number),e=new Date(y,m-1+n+1,0).getDate();return iso(new Date(y,m-1+n,Math.min(d,e)))};
 const term=(n,u,t)=>/^(мес|ай)/i.test(u)?addMonths(t,n):/^год|^лет/i.test(u)?addMonths(t,12*n):addDays(t,/^нед|^апта/i.test(u)?7*n:n);
@@ -20,9 +41,9 @@ function dates(text,today,dir){let s=' '+text+' ',date='',time='',rep='';const d
  if(!date)take(new RegExp('\\s(?:до\\s+|на\\s+)?(позавчера|вчера|сегодня|послезавтра|завтра|бүгін|кеше|ертең)'+END,'i'),m=>{date=addDays(today,{позавчера:-2,вчера:-1,кеше:-1,сегодня:0,бүгін:0,завтра:1,ертең:1,послезавтра:2}[m[1].toLowerCase()])});
  if(!date&&dir>0)take(new RegExp('\\sчерез\\s+(?:(\\d+)\\s+)?'+UNIT+END,'i'),m=>{date=term(+m[1]||1,m[2],today)});
  if(!date)take(/\s(?:в|во|до)\s+(понедельник|вторник|сред[ауы]|четверг|пятниц[ауы]|суббот[ауы]|воскресень[ея])(?:а)?(?=$|[\s,.!?])/i,m=>{const k=['вос','пон','вто','сре','чет','пят','суб'].indexOf(m[1].slice(0,3).toLowerCase()),[y,mm,d]=today.split('-').map(Number),c=new Date(y,mm-1,d).getDay();let n=(k-c+7)%7;date=addDays(today,dir>0?n||7:n?n-7:0)});
- if(dir>0)take(new RegExp('\\sв\\s+(\\d{1,2})(?:[:.\\s](\\d\\d)(?!\\d))?(?:\\s*час[а-яё]*)?(?:\\s+(утра|дня|вечера|ночи))?'+END,'i'),m=>{let h=+m[1];const p=(m[3]||'').toLowerCase();if((p==='дня'||p==='вечера')&&h<12)h+=12;if(h>23||+(m[2]||0)>59)return false;time=pad(h)+':'+(m[2]||'00')});
+ if(dir>0)take(new RegExp('\\sв\\s+(\\d{1,2})(?:[:.\\s](\\d\\d)(?!\\d))?(?:\\s*час[а-яё]*)?(?:\\s+(утра|дня|вечера|ночи))?'+END,'i'),m=>{let h=+m[1];const p=(m[3]||'').toLowerCase();if((p==='дня'||p==='вечера')&&h<12||!p&&!m[2]&&h>0&&h<7)h+=12;if(h>23||+(m[2]||0)>59)return false;time=pad(h)+':'+(m[2]||'00')});
  return{date,time,rep,rest:tidy(s)}}
-const MONEY=/(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(к(?![а-яё])|тыс(?:яч[аи]?)?\.?|тыщ[аи]?|млн\.?)?\s*(?:₸|тенге|тг\.?)?(?=$|[\s,.!?])/i;
+const MONEY=/(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(к(?![а-яё])|тыс(?:яч[аи]?)?\.?|тыщ[аи]?|мың|млн\.?)?\s*(?:₸|тенге|теңге|тг\.?)?(?=$|[\s,.!?])/i;
 const money=s=>{const m=s.match(MONEY);if(!m)return null;const v=num(m[1]+(m[2]?' '+m[2]:''));return v>0?{v,rest:tidy(s.slice(0,m.index)+' '+s.slice(m.index+m[0].length))}:null};
 const cap=s=>s.split(' ').map(w=>w?w[0].toUpperCase()+w.slice(1):w).join(' ');
 const uncase=(w,k)=>{const l=w.toLowerCase();if(w.length<4)return w;if(k==='dat'){if(l.endsWith('у'))return w.slice(0,-1);if(l.endsWith('ю'))return w.slice(0,-1)+'й';if(l.endsWith('е'))return w.slice(0,-1)+'а'}
@@ -31,27 +52,40 @@ const FILL=new RegExp('(^|\\s)(?:у\\s+меня|меня|мне|мой|день�
 function person(s,k,known=[]){let p=tidy(s);for(let i=0;i<3;i++)p=tidy(p.replace(FILL,' '));p=p.replace(/[^A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі .-]/g,'').trim();if(!p)return'';
  const l=p.toLowerCase(),hit=known.find(n=>n.toLowerCase()===l)||known.find(n=>{const a=n.toLowerCase().split(' ')[0],b=l.split(' ')[0],q=Math.max(3,a.length-1);return a.slice(0,q)===b.slice(0,q)&&Math.abs(a.length-b.length)<=2});
  return hit||cap(p.split(' ').slice(0,3).map(w=>k?uncase(w,k):w).join(' '))}
-const isQ=s=>/\?\s*$/.test(s)||/^(сколько|кто|какая|какой|какие|покажи|где|қанша|кім)(\s|$)/i.test(s);
+const isQ=s=>/\?\s*$/.test(s)||/^(сколько|кто|какая|какой|какие|покажи|где)(\s|$)/i.test(s)||/(^|\s)(қанша|кім|кімге|кімнен)(\s|$)/i.test(s);
+const KF=/(^|\s)(?:мен|біз|маған|менен|менің|оған|одан|ақша|ақшаны|ақшасын|бәрін|барлығын|толық|түгел|бөлігін|қарыз|қарызға|қарызын|қарызы|қарызды|қарызбын|қарызбыз|қарыздар|қарызым|алды|алдым|алдық|алған|берді|бердім|бердік|беріп|алып|қайтарды|қайтардым|қайтардық|қайтарып|болды|болып|тұр|бар|екен|керек|беруім|беруі|сұрап|дейін)(?=$|\s)/gi;
+const kcase=w=>w.length<5?w:w.replace(/(?:[нтд][ае]н|[ғг][ае]|[қк][ае]|[нтд][ыі]ң)$/i,'')===w?w.replace(/([аеіыу]м)[ае]$/i,'$1'):w.replace(/(?:[нтд][ае]н|[ғг][ае]|[қк][ае]|[нтд][ыі]ң)$/i,'');
+// Долги по-казахски: «Асхат 50 000 қарызға алды 3 күнге», «мен Асхаттан 100 мың қарызға алдым»
+function ktalk(s,tel,today,theirs,mine){const back=/(^|\s)(қайтар(ды|дым|дық)|қайтарып\s+(берді|бердім|алдым))(?=$|[\s,.!])/i.test(s),my=back?/қайтард[ыі][мқ]|қайтарып\s+бердім/i.test(s):/қарызбын|қарызбыз|қарыздармын|қарызым|алдым|алдық/i.test(s),list=back?(my?mine:theirs):[...theirs,...mine];
+ const name=(r,c)=>{let p=r;for(let i=0;i<4;i++)p=tidy(p.replace(KF,' '));const same=list.find(n=>n.toLowerCase()===p.toLowerCase());if(same||!p)return same||'';if(c){const a=p.split(' ').slice(0,3);a.push(kcase(a.pop()));p=a.join(' ')}return person(p,'',list)};
+ if(back){const a=money(s),who=name(a?a.rest:s,my||/қайтарып\s+алдым/i.test(s));return who&&(/қарыз/i.test(s)||list.includes(who))?{debts:[],paid:[{who,amount:a?a.v:0,mine:my}],tasks:[]}:null}
+ let q=' '+s+' ',due='';const g=q.match(/\s(?:(\d+)\s+)?(күн|апта|ай|жыл)(?:ға|ге)(?:\s+дейін)?(?=\s|[,.!])/i);if(g){due=term(+g[1]||1,KU[g[2].toLowerCase()],today);q=q.replace(g[0],' ')}
+ if(!due){const w=dates(tidy(q),today,1);if(w.date){due=w.date;q=w.rest}}
+ const a=money(tidy(q));if(!a)return{ask:'Напишите имя и сумму, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
+ const who=name(a.rest,my||/берд[іi][мк]/i.test(s)||/қарызы(\s|$)/i.test(s));
+ if(!who)return{ask:'Не понял имя. Напишите так: «Данияр взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
+ return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
 // null — это не долг и не план
 function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
  s=tidy(s.replace(/(?:\+7|(?<!\d)8|(?<!\d)7)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d\d[\s-]*\d\d(?!\d)/,m=>{tel=m.trim();return' '}));
+ if(/(^|\s)(қарыз|қайтар)/i.test(s)){const k=ktalk(s,tel,today,theirs,mine);if(k)return k}
  const known=[...theirs,...mine],back=/(^|\s)(вернул[аи]?|отдал[аи]?|возвратил[аи]?|қайтарды)(\s|$)/i.test(s),lend=/(^|\s)(долг[а-яё]*|взаймы|одолжил[аи]?|занял[аи]?|должен|должна|должны|қарыз[а-яё]*)(\s|$)/i.test(s);
  if(back){const a=money(s),r=a?a.rest:s,m=r.match(/^(.*?)(?:^|\s)(?:вернул[аи]?|отдал[аи]?|возвратил[аи]?)(?:\s+(.*))?$/i);
   if(m){const L=tidy(m[1]||''),R=tidy(m[2]||''),my=!L||/^я$/i.test(L),list=my?mine:theirs,who=my?person(R,'dat',list):person(L,'',list);
    if(who&&(lend||list.includes(who)))return{debts:[],paid:[{who,amount:a?a.v:0,mine:my}],tasks:[]}}}
  if(lend&&!back){let due='',q=' '+s+' ';const g=q.match(new RegExp('\\sна\\s+(?:(\\d+)\\s+)?'+UNIT+END,'i'));if(g){due=term(+g[1]||1,g[2],today);q=q.replace(g[0],' ')}
   if(!due){const w=dates(tidy(q),today,1);if(w.date){due=w.date;q=w.rest}}
-  const a=money(tidy(q));if(!a)return{ask:'Напишите имя и сумму, например: «Хайдар взял в долг 300 тысяч на 3 дня».'};
+  const a=money(tidy(q));if(!a)return{ask:'Напишите имя и сумму, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
   const r=a.rest;let m,who='',my=false;
   if((m=r.match(/(?:^|\s)у\s+(?!меня)(.+)$/i))&&/(^|\s)(я|взял|занял|взяли|заняли|должен)(\s|$)/i.test(r)){my=true;who=person(m[1].replace(/(^|\s)(взял|занял)[аи]?(\s|$)/i,' '),'gen',known)}
   else if(m=r.match(/^я\s+(?:должен|должна)\s*(.*)$/i)){my=true;who=person(m[1],'dat',known)}
   else if(m=r.match(/^(?:я\s+)?(?:дал|одолжил|занял)[аи]?\s+(.*)$/i))who=person(m[1],'dat',known);
   else if(m=r.match(/^(.+?)\s+(?:взял|занял|должен|должн|одолжил)[а-я]*(?:\s|$)/i))who=person(m[1],'',known);
   else if((m=r.match(/^(?:должен|должна)\s+(.*)$/i))){my=true;who=person(m[1],'dat',known)}
-  if(!who||/^я$/i.test(who))return{ask:'Не понял имя. Напишите так: «Хайдар взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
+  if(!who||/^я$/i.test(who))return{ask:'Не понял имя. Напишите так: «Данияр взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
   return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
- if(/(^|\s)(напомн|встреч|созвон|позвон|заплатить|оплатить|купить|надо|нужно|не забыть|кажд|завтра|послезавтра|через)/i.test(s)&&!/(^|\s)сдал/i.test(s)){const w=dates(s,today,1);let t=tidy(w.rest.replace(/^(напомни(?:ть|те)?|напоминание|надо|нужно|не забыть)(\s+мне)?(\s+что)?\s*/i,''));
+ if(/(^|\s)(напомн|встреч|созвон|позвон|заплатить|оплатить|купить|надо|нужно|не забыть|кажд|завтра|послезавтра|через|кездесу|еске\s+сал|ескерт|қоңырау|төлеу|керек|ұмытпа)/i.test(s)&&!/(^|\s)сдал/i.test(s)){const w=dates(s,today,1);let t=tidy(w.rest.replace(/^(напомни(?:ть|те)?|напоминание|надо|нужно|не забыть)(\s+мне)?(\s+что)?\s*/i,'').replace(/(^|\s)(деп\s+)?(маған\s+)?(еске\s+сал[а-яіңғқ]*|ескерт(ші|іңіз|іңізші)?)(?=$|\s)/gi,' ').replace(/^\s*маған\s+/i,''));
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
-  return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,kind:/встреч|созвон/i.test(t)?'meet':'todo'}]}}
+  return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
-if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy};
+if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz};
