@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<title>Мой учёт</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self';style-src 'self' 'unsafe-inline';img-src 'self' blob: data:;connect-src 'self';worker-src 'self';object-src 'none';base-uri 'none';form-action 'none'">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Мой учёт"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#1240e0">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0a0d18);--ink:light-dark(#10131f,#f1f3ff);--soft:light-dark(#eef2ff,#171d33);--mute:light-dark(#565d78,#a3abc9);--line:light-dark(#d9dff5,#29314f);--cob:#1240e0;--act:light-dark(#1240e0,#8ea6ff);--on:light-dark(#fff,#0a0d18);--in:light-dark(#0a7a4b,#5fd6a0);--bad:light-dark(#c2182b,#ff8b96)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,sans-serif;overflow-x:clip;padding-bottom:88px}
+h1,h2,p{margin:0}h2{font-size:21px;line-height:1.2;font-weight:600}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+input,select,textarea{width:100%;min-height:46px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+:focus-visible{outline:3px solid var(--act);outline-offset:2px}
+.b{min-height:46px;padding:0 16px;border:0;border-radius:10px;background:var(--soft);color:var(--act);font-weight:600}
+.b.p{background:var(--act);color:var(--on)}.b:disabled{opacity:.5;cursor:default}
+.w{max-width:760px;margin:auto;padding-inline:16px}.mute{color:var(--mute);font-size:14px}
+.row{display:flex;gap:8px;align-items:center}.g{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top{background:var(--cob);color:#fff;padding-top:env(safe-area-inset-top,0px)}.top #sum{padding-bottom:18px}.top .mon{padding-bottom:8px}
+.hdr button{border:0;background:#ffffff24;color:#fff;border-radius:10px;min-height:44px;padding:0 14px;font-weight:600;font-size:14px}.hdr{display:flex;align-items:center;min-height:36px;font-size:14px;font-weight:600;padding:4px 16px}
+.mon{justify-content:space-between;margin-top:4px}.mon button{width:44px;height:44px;border:0;border-radius:10px;background:#ffffff24;color:#fff;font-size:22px}
+.mon button:disabled{opacity:.35}
+.big{font-size:clamp(38px,11vw,60px);line-height:1.05;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.pair{display:flex;gap:28px;flex-wrap:wrap;margin-top:10px}.pair b{display:block;font-size:19px;font-weight:600;font-variant-numeric:tabular-nums}.pair span,.top small{font-size:14px;color:#dbe3ff}
+.days{display:flex;align-items:flex-end;gap:2px;height:92px;margin-top:16px;border-bottom:1px solid #ffffff66}
+.days i{flex:1;background:#fff;border-radius:3px 3px 0 0;min-height:0}.days i.t{background:#ffd84a}
+.ax{display:flex;justify-content:space-between;font-size:13px;color:#dbe3ff;padding-top:4px}
+</style>
+<style>.top .w{display:flow-root}.seg{display:flex;gap:4px;padding:4px;border-radius:14px;background:#ffffff24;margin-bottom:12px}.seg button{flex:1 1 auto;padding:0 6px;min-height:44px;border:0;border-radius:11px;background:none;color:#fff;font-weight:600}.seg [aria-pressed=true]{background:#fff;color:#1240e0}</style>
+<header class="top"><div class="hdr"><span class="g">Мой учёт</span><button id="bk">Копия</button></div><div class="w"><div class="seg" id="seg" role="group" aria-label="Какой учёт"><button data-b="all">Всё</button><button data-b="me">Личное</button><button data-b="comp">Компрессор</button></div>
+<div class="row mon" id="mon"><button id="prev" aria-label="Предыдущий месяц">‹</button><h1 id="mname" style="font-size:18px;font-weight:600"></h1><button id="next" aria-label="Следующий месяц">›</button></div>
+<div id="sum"><small id="cap">Потрачено</small><div class="big" id="out">0 ₸</div>
+<div class="pair"><div><span>Доходы</span><b id="inc">0 ₸</b></div><div><span id="netl">Разница</span><b id="net">0 ₸</b></div><div id="taxw"><span>Налог 10%</span><b id="taxv"></b></div><div id="limw"><span>До лимита</span><b id="left"></b></div></div>
+<div class="days" id="days" role="img" aria-label="Расходы по дням месяца"></div><div class="ax"><span>1</span><span id="mid">15</span><span id="last">31</span></div></div>
+</div></header>
+<p id="note" class="w mute" role="status" style="padding-block:12px">Загружаю записи…</p>
+
+<style>
+main section{padding-block:22px}main section+section{border-top:1px solid var(--line)}
+#say{min-height:84px;resize:vertical;display:block}.tools{margin-top:8px;flex-wrap:wrap}
+.li{display:flex;gap:12px;align-items:center;width:100%;min-height:56px;padding:8px 0;border:0;border-bottom:1px solid var(--line);background:none;text-align:start}
+.li b{font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}.li .g span{display:block;overflow-wrap:anywhere;line-height:1.3}.li .mute{font-size:14px}.pos{color:var(--in)}.bad{color:var(--bad)}
+.day{display:flex;justify-content:space-between;padding:16px 0 4px;font-weight:600;font-size:14px;color:var(--mute)}
+.cat{display:block;width:100%;border:0;background:none;padding:9px 0;text-align:start;min-height:52px}.cat .row{justify-content:space-between}.cat u{display:block;height:8px;border-radius:4px;background:var(--soft);margin-top:5px;overflow:hidden}.cat u i{display:block;height:100%;background:var(--act);border-radius:4px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+</style>
+<main class="w">
+<style>
+#log{padding:16px 0 90px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:88%;padding:10px 14px;border-radius:16px;background:var(--soft);align-self:flex-start;white-space:pre-wrap;overflow-wrap:anywhere;border-bottom-left-radius:4px}
+.m.u{align-self:flex-end;background:var(--act);color:var(--on);border-radius:16px 16px 4px}.m img{display:block;max-width:180px;max-height:220px;border-radius:10px}
+.m .li{white-space:normal;min-width:min(250px,68vw)}.m .li:last-of-type{border-bottom:0}.m .tot{font-size:14px;color:var(--mute);margin-top:4px}
+#cf{position:fixed;inset:auto 0 calc(61px + env(safe-area-inset-bottom,0px));background:var(--bg);border-top:1px solid var(--line);padding:8px 0;z-index:4}
+#cf .row{align-items:flex-end}#say{min-height:46px;max-height:130px;resize:none;border-radius:22px;padding:10px 16px}#cf .b{border-radius:23px;flex:none;padding:0 14px}
+</style>
+<style>
+.pic{flex:none;display:block}#scene svg{display:block;width:calc(100% + 32px);margin-inline:-16px;height:clamp(150px,44vw,300px)}
+#hero{padding-bottom:96px}#hero h2{margin:18px 0 4px}.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.tiles button{display:flex;gap:10px;align-items:center;min-height:68px;padding:10px;border:0;border-radius:14px;background:var(--soft);text-align:start;font-size:14px;line-height:1.25}.tiles b{display:block;font-size:16px;font-variant-numeric:tabular-nums}
+@media(min-width:620px){.tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cat.i{display:flex;gap:12px;align-items:center}.ring{display:flex;justify-content:center;margin:6px 0 14px;position:relative}.ring div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;font-weight:600;font-size:19px}.ring span{font-weight:400;font-size:14px;color:var(--mute)}
+</style>
+<style>#hh{font-size:30px}#hero #scene svg{height:clamp(120px,34vw,240px)}
+.tiles button{border:2px solid transparent;transition:border-color .3s}.tiles .new{border-color:var(--act)}
+.hd{display:flex;align-items:flex-end;gap:2px;height:90px;border-bottom:1px solid var(--line)}.hd i{flex:1;background:var(--act);border-radius:3px 3px 0 0}.ax2{display:flex;justify-content:space-between;padding-top:4px}
+#card{position:fixed;inset:auto 0 calc(133px + env(safe-area-inset-bottom,0px));margin:auto;width:min(728px,calc(100vw - 24px));max-height:46vh;overflow:auto;background:var(--bg);border:1px solid var(--line);border-radius:16px;box-shadow:0 8px 30px #0a0d1840;padding:14px 16px;z-index:6}
+#card .tx{white-space:pre-wrap;overflow-wrap:anywhere}#card .x{float:right;border:0;background:none;min-width:44px;min-height:44px;margin:-10px -12px 0 0;font-size:18px}#card .tot{font-size:14px;color:var(--mute);white-space:pre-wrap;margin-top:6px}</style>
+<style>.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden;margin:8px 0}.bar i{display:block;height:100%;border-radius:6px}button.rc{display:block;width:100%;border:0;text-align:start}#dseg button{color:var(--act)}#dseg [aria-pressed=true]{background:var(--act);color:var(--on)}.rc{background:var(--soft);border-radius:14px;padding:14px;margin-top:10px}.rc .row{justify-content:space-between;padding:3px 0}.rc .sumr{border-top:1px solid var(--line);margin-top:6px;padding-top:8px;font-weight:600;font-size:18px}.rc .b:not(.p){background:var(--bg)}.rc .chg{border:0;background:none;color:var(--act);font-size:14px;text-decoration:underline;min-height:44px;padding:0;text-align:start}.rc .t{border:0;background:none;padding:0 0 6px;text-align:start;font-weight:600;min-height:44px;width:100%;overflow-wrap:anywhere}.rc .t span{display:block;font-weight:400}</style>
+<div id="v-chat"><div id="hero"><div id="scene"></div><h2 id="hh"></h2><p class="mute" id="hp"></p><div id="first" hidden></div><div id="phs"></div><div id="owe"></div><div id="cbar" hidden><button class="rc" id="shr"></button><button class="b p" id="nr" style="width:100%;margin-top:14px">+ Сдал в аренду</button><p class="mute" style="margin-top:14px">Добавить расход на компрессор</p><div class="row" id="cx" style="flex-wrap:wrap;margin-top:6px"></div></div><div class="tiles" id="tiles"></div><div id="rents"></div><div id="soon"></div><div id="hbuys"></div>
+<h2 style="margin-top:26px">График месяца</h2><div id="hring"></div><div class="hd" id="hdays" role="img" aria-label="Расходы по дням"></div><div class="ax2 mute"><span>1</span><span>По дням</span><span id="hlast"></span></div><div class="head" style="margin:24px 0 0"><h2>Последние записи</h2><button class="b" id="alls">Все</button></div><div id="recent"></div></div><div id="card" role="status" hidden></div>
+<form id="cf"><div class="w row"><button type="button" class="b" id="shot"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-4px;margin-right:6px"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Чек</button><button type="button" class="b" id="mic" hidden>Голос</button><textarea id="say" autocomplete="off" rows="1" enterkeyhint="send" aria-label="Сообщение" placeholder="Или напишите"></textarea><button class="b p" id="add" aria-label="Отправить" style="width:46px;padding:0;font-size:22px">↑</button></div>
+<input type="file" id="file" accept="image/*" multiple hidden></form></div>
+<div id="v-home">
+<section><div class="head"><h2>Куда уходят деньги</h2><button class="b" id="limb">Лимит</button></div><div id="cats"></div></section>
+<section><h2 style="margin-bottom:8px">Полгода расходов</h2><div id="half"></div></section>
+</div>
+<div id="v-list" hidden><section><div class="head"><h2 class="g">Записи</h2><button class="b" id="man">Добавить</button><button class="b" id="csv" hidden>Скачать CSV</button></div>
+<div class="row"><input id="q" type="search" placeholder="Поиск" aria-label="Поиск по записям"><select id="fc" aria-label="Категория"></select></div><div id="list"></div></section></div>
+<style>.pl{align-items:flex-start;padding:12px 0}.pl input{width:26px;min-height:26px;flex:none;margin:7px 0 0;accent-color:var(--act)}.pl .t{border:0;background:none;text-align:start;padding:0;min-height:44px}.pl .t span{display:block;line-height:1.3;overflow-wrap:anywhere}.pl .b{padding:0 12px;font-size:14px;min-height:44px;flex:none}#soon .li{border:0;background:var(--soft);border-radius:14px;padding:10px;margin-top:10px}</style>
+<div id="v-todo" hidden><section><div class="head"><h2>Встречи и напоминания</h2></div>
+<div class="row"><button class="b p g" id="nm">+ Встреча</button><button class="b p g" id="nt">+ Напоминание</button></div>
+<p class="mute" style="margin-top:10px" id="calh" hidden>Чтобы iPhone подал сигнал и без интернета, нажмите «В календарь» и добавьте событие.</p>
+<div id="todo"></div></section></div>
+<div id="v-debts" hidden><section><div class="seg" id="dseg" role="group" aria-label="Чьи долги" style="background:var(--soft)"><button data-m="">Мне должны</button><button data-m="1">Я должен</button></div><div class="big" id="dsum" style="margin:6px 0 14px"></div>
+<p class="mute" id="dparts" style="margin:-8px 0 14px"></p><button class="b p" id="nd" style="width:100%"></button><p class="mute" style="margin-top:10px" id="dhint"></p><div id="debts"></div><div id="buysw"><h2 style="margin:30px 0 4px">Покупки частями</h2><p class="mute">Записывайте платежи как обычный расход, остаток уменьшится сам.</p><div id="buys"></div><button class="b" id="nb" style="width:100%;margin-top:12px">+ Добавить покупку</button></div></section></div>
+</main>
+
+<style>
+nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:center;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
+nav button{flex:1;max-width:160px;min-height:48px;border:0;border-radius:10px;background:none;color:var(--mute);font-weight:500;font-size:clamp(13px,3.7vw,15px);padding:0 2px}nav [aria-current=page]{background:var(--soft);color:var(--act);font-weight:600}
+#toast{position:fixed;inset:auto 16px 138px;margin:auto;max-width:460px;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 16px;min-height:52px;display:flex;align-items:center;gap:10px;z-index:9}#toast button{border:0;background:none;font-weight:600;min-height:44px;padding:0 10px;text-decoration:underline}
+dialog{border:0;border-radius:16px;background:var(--bg);color:var(--ink);width:min(440px,calc(100vw - 32px));padding:20px}dialog::backdrop{background:#0a0d1899}dialog label{display:block;font-size:14px;color:var(--mute);margin-top:12px}dialog label>*{color:var(--ink);font-size:16px;margin-top:4px}
+</style>
+<nav aria-label="Разделы"><button data-t="chat">Чат</button><button data-t="home">Итоги</button><button data-t="list">Записи</button><button data-t="todo">Планы</button><button data-t="debts">Долги</button></nav>
+<div id="toast" role="status" hidden><span class="g"></span><button hidden>Отменить</button></div>
+<dialog id="ed" aria-labelledby="et"><form id="ef"><h2 id="et">Запись</h2>
+<label>Тип<select id="e-type"><option value="out">Расход</option><option value="in">Доход</option></select></label>
+<label>Сумма, ₸<input id="e-amt" inputmode="decimal" autocomplete="off"></label>
+<label>Описание<input id="e-note" autocomplete="off"></label>
+<label>Категория<select id="e-cat"></select></label><label id="e-tl">Оплата<select id="e-tax"><option value="1">С налогом 10%</option><option value="">Наличные или Kaspi, без налога</option></select></label><label id="e-rl">К какой аренде<select id="e-rent"></select></label><label>Дата<input id="e-date" type="date"></label>
+<p class="bad" id="e-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b bad" id="e-del">Удалить</button><button type="button" class="b" id="e-x">Закрыть</button></div></form></dialog>
+<dialog id="pd" aria-labelledby="pt"><form id="pf"><h2 id="pt"></h2>
+<label>Что<input id="p-text" autocomplete="off"></label>
+<div class="row"><label class="g">Дата<input id="p-due" type="date"></label><label class="g">Время<input id="p-time" type="time"></label></div>
+<label>Повтор<select id="p-rep"><option value="">Один раз</option><option value="month">Каждый месяц</option></select></label><p class="bad" id="p-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b bad" id="p-del">Удалить</button><button type="button" class="b" id="p-x">Закрыть</button></div></form></dialog>
+<dialog id="rd" aria-labelledby="rt"><form id="rf"><h2 id="rt">Сдал компрессор</h2>
+<label>Кому<input id="r-who" autocomplete="off" placeholder="Имя или объект"></label>
+<div class="row"><label class="g">Дней<input id="r-days" inputmode="numeric" autocomplete="off"></label><label class="g">Цена за день, ₸<input id="r-price" inputmode="decimal" autocomplete="off"></label></div>
+<label>Оплата<select id="r-tax"><option value="1">С налогом 10%</option><option value="">Наличные или Kaspi, без налога</option></select></label><label>С какого числа<input id="r-date" type="date"></label><p id="r-sum" style="margin-top:14px;font-size:20px;font-weight:600"></p>
+<p class="bad" id="r-err" role="alert" style="font-size:14px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Записать доход</button><button type="button" class="b" id="r-x">Закрыть</button></div></form></dialog>
+<dialog id="dd" aria-labelledby="dt"><form id="df"><h2 id="dt">Дал в долг</h2>
+<label><span id="d-wl"></span><input id="d-who" autocomplete="off" placeholder="Имя"></label><label>Телефон, если нужно<input id="d-tel" type="tel" autocomplete="off"></label>
+<label>Сумма, ₸<input id="d-amt" inputmode="decimal" autocomplete="off"></label>
+<label>Вернуть до<input id="d-due" type="date"></label><div class="row" id="dq" style="flex-wrap:wrap;margin-top:8px"><button type="button" class="b" data-n="2">2 дня</button><button type="button" class="b" data-n="3">3 дня</button><button type="button" class="b" data-n="7">Неделя</button><button type="button" class="b" data-n="m">Месяц</button></div>
+<label id="d-bl">Уже вернули, ₸<input id="d-back" inputmode="decimal" autocomplete="off"></label>
+<p class="bad" id="d-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b bad" id="d-del">Удалить</button><button type="button" class="b" id="d-x">Закрыть</button></div></form></dialog>
+<dialog id="bd" aria-labelledby="bt"><form id="bf"><h2 id="bt">Покупка частями</h2>
+<label>Что покупаете<input id="b-name" autocomplete="off" placeholder="Земля"></label><label>Полная стоимость, ₸<input id="b-total" inputmode="decimal" autocomplete="off"></label>
+<label>Категория платежей<select id="b-cat"></select></label><label>Оплачено раньше и не записано, ₸<input id="b-pre" inputmode="decimal" autocomplete="off"></label>
+<p class="bad" id="b-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b bad" id="b-del">Удалить</button><button type="button" class="b" id="b-x">Закрыть</button></div></form></dialog>
+<dialog id="sd" aria-labelledby="st"><form id="sf"><h2 id="st">Как делить прибыль</h2><label>Партнёр (пусто — не делить)<input id="s-name" autocomplete="off"></label><label>Его доля, %<input id="s-pc" inputmode="decimal" autocomplete="off"></label>
+<p class="bad" id="s-err" role="alert" style="font-size:14px;margin-top:8px"></p><div class="row" style="margin-top:10px"><button class="b p g">Сохранить</button><button type="button" class="b" id="s-x">Закрыть</button></div></form></dialog>
+<style>.ph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}.ph button{border:0;padding:0;background:none;aspect-ratio:3/4;border-radius:10px;overflow:hidden}.ph img{width:100%;height:100%;object-fit:cover;display:block}#x-img{display:block;width:100%;max-height:46vh;object-fit:contain;background:var(--soft);border-radius:10px;margin-top:10px}</style>
+<dialog id="xd" aria-labelledby="xt"><form id="xf"><h2 id="xt">Чек</h2><img id="x-img" alt="Фото чека"><label>Что и сколько<input id="x-say" autocomplete="off" placeholder="продукты 14 200"></label><p class="bad" id="x-err" role="alert" style="font-size:14px;margin-top:8px"></p>
+<div class="row" style="margin-top:10px"><button class="b p g">Записать</button><button type="button" class="b bad" id="x-del">Удалить фото</button><button type="button" class="b" id="x-x">Позже</button></div></form></dialog>
+<dialog id="kd" aria-labelledby="kt"><h2 id="kt">Резервная копия</h2><p class="mute" style="margin-top:8px">Записи хранятся только в этом телефоне. Сохраняйте копию раз в неделю в «Файлы» или iCloud.</p><p class="mute" id="k-last" style="margin-top:8px"></p>
+<button class="b p" id="k-save" style="width:100%;margin-top:14px">Сохранить копию</button><button class="b" id="k-load" style="width:100%;margin-top:10px">Загрузить копию</button><button class="b" id="k-x" style="width:100%;margin-top:10px">Закрыть</button><input type="file" id="k-file" accept=".json,application/json" hidden></dialog>
+<dialog id="ld" aria-labelledby="lt"><form id="lf"><h2 id="lt">Лимит расходов на месяц</h2><label>Сумма, ₸ (пусто — без лимита)<input id="l-amt" inputmode="decimal" autocomplete="off"></label><div class="row" style="margin-top:16px"><button class="b p g">Сохранить</button><button type="button" class="b" id="l-x">Закрыть</button></div></form></dialog>
+
+<script src="store.js"></script>
+<script src="logic.js"></script>
+<script src="talk.js"></script>
+<script src="art.js"></script>
+<script src="app.js"></script>
+</body></html>

@@ -1,0 +1,85 @@
+// Разбор простых фраз без обращения к ИИ. Слова — начала слов.
+const CATS={
+ out:{'Еда':'еда еду продукт магнум small смолл хлеб молок мяс овощ фрукт супермаркет кофе кафе обед ужин завтрак ресторан пицц суши доставк бургер донер чай','Квартира':'квартир аренд ипотек коммун комусл кск оси свет газ отоплен','Бензин и авто':'бензин заправк азс парковк автомойк шиномонтаж штраф','Транспорт':'такси яндекс автобус метро онай каршеринг','Дом и ремонт':'ремонт мебел посуд','Связь и подписки':'интернет связь телефон подписк билайн актив теле2 netflix spotify','Здоровье':'аптек лекарств врач стоматолог анализ клиник','Одежда':'одежд обув куртк кроссовк футболк джинс','Семья и дети':'школ садик игрушк подгузник кружок','Развлечения':'кино концерт игр театр боулинг','Лишние расходы':'лишн','Земля и недвижимость':'земл участок участк','Покупка машины':'машин авто','Рассрочка и кредиты':'рассрочк кредит','Бизнес':'реклам поставщик','Прочие расходы':'',
+  'ГСМ и дизель':'','Бензин для компрессора':'','Газ для компрессора':'','Ремонт компрессора':'','Прочее по компрессору':''},
+ in:{'Зарплата':'зарплат оклад преми','Продажи и заказы':'продаж заказ клиент','Возвраты':'возврат кэшбэк кешбэк','Другой доход':'доход','Аренда компрессора':''}};
+// Компрессор считается отдельно: раздел записи определяется её категорией.
+// Аренда — это доход: компрессор сдают клиентам.
+const RENT='Аренда компрессора',COMP=[RENT,'ГСМ и дизель','Бензин для компрессора','Газ для компрессора','Ремонт компрессора','Прочее по компрессору'];
+const bookOf=c=>COMP.includes(c)?'comp':'me';
+const OLD={'Другое':'Прочие расходы','Кредиты и долги':'Рассрочка и кредиты','Продукты':'Еда','Кафе и еда':'Еда','Дом и счета':'Квартира','Доход от компрессора':RENT,[RENT]:'Прочее по компрессору'};
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const okDate=s=>{if(!/^\d{4}-\d\d-\d\d$/.test(s||''))return false;const[y,m,d]=s.split('-').map(Number),x=new Date(y,m-1,d);return iso(x)===s};
+const shift=(m,n)=>{const[y,k]=m.split('-').map(Number);return iso(new Date(y,k-1+n,1)).slice(0,7)};
+function num(s){s=String(s??'').toLowerCase().replace(/₸|тенге|тг\.?/g,'').trim();
+ const m=s.match(/^(\d[\d\s]*(?:[.,]\d+)?)\s*(к|тыс(?:яч[аи]?)?\.?|тыщ[аи]?|млн\.?)?$/);if(!m)return NaN;
+ let a=m[1].replace(/\s/g,'');if(!m[2]&&/^\d{1,3}([.,]\d{3})+$/.test(a))a=a.replace(/[.,]/g,'');
+ const v=parseFloat(a.replace(',','.'))*(m[2]?(m[2][0]==='м'?1e6:1e3):1);return v>0&&v<1e12?Math.round(v*100)/100:NaN}
+function guess(t,book){const w=t.toLowerCase().split(/[^a-zа-яёәғқңөұүһі0-9]+/),has=s=>s.split(' ').some(k=>w.some(x=>x.startsWith(k)));
+
+ if(has('лишн'))return{type:'out',cat:'Лишние расходы'};
+ if(has('рассрочк'))return{type:'out',cat:'Рассрочка и кредиты'};
+ if(has('машин')&&has('ремонт мойк масл запчаст страхов техосмотр'))return{type:'out',cat:'Бензин и авто'};
+ const comp=has('компрессор компресор'),sold=has('сдал сдаю сдан сдаем сдаём')&&!has('квартир комнат дом');
+ const fuel=has('дизтопл солярк гсм')||w.some(x=>/^дизел(ь|я|ю|ем|е)?$/.test(x));
+ if(comp||fuel||sold||book==='comp'){
+  if(fuel)return{type:'out',cat:'ГСМ и дизель'};
+  if(has('бензин'))return{type:'out',cat:'Бензин для компрессора'};
+  if(w.some(x=>/^газ(а|у|ом)?$/.test(x)))return{type:'out',cat:'Газ для компрессора'};
+  if(has('ремонт запчаст фильтр масл шланг ремен'))return{type:'out',cat:'Ремонт компрессора'};
+  if(sold||has('аренд прокат доход оплат клиент выручк заработ'))return{type:'in',cat:RENT};
+  return{type:'out',cat:'Прочее по компрессору'}}
+ for(const type of['in','out'])for(const c in CATS[type])if(CATS[type][c].split(' ').some(k=>k&&w.some(x=>x.startsWith(k))))return{type,cat:c};return null}
+// Налог 10% берётся с суммы аренды. По умолчанию он есть; нет — только если сказано «наличные», «Kaspi» или «без налога».
+const taxOf=x=>x.type==='in'&&x.tax?Math.round(x.amount*10)/100:0;
+const saysTax=t=>/безнал|(^|\s)с\s+налог/i.test(t)||!/налич|касп|kaspi|без\s+налог|қолма|(^|[\s,])(нал|налом|кэш|кеш)(?=$|[\s,.])/i.test(t);
+// {items, sure}: sure=false — лучше спросить ИИ. items=null — не разобрано.
+function parse(text,date,book){if(/(^|\s)(стоимост|стоит|стоят|цена|общая|осталось)/i.test(text)||/(^|\s)(в\s+долг|долг|должен|занял|одолж|взаймы|қарыз)/i.test(text))return{items:null,sure:false};
+ const items=[],ctx=/компрес|гсм|дизел|солярк/i.test(text);let sure=true;
+ for(const p of text.replace(/,\s*(?=(?:с\s+|без\s+|за\s+|на\s+|через\s+|оплата\s+)*(?:налог|безнал|нал|касп|kaspi))/gi,' ').split(/\n|;|,\s+/).map(s=>s.trim()).filter(Boolean)){
+  const n='(\\d[\\d\\s]*(?:[.,]\\d+)?\\s*(?:(?:к|тыс(?:яч[аи]?)?\\.?|тыщ[аи]?|млн\\.?)(?![а-яё]))?\\s*(?:₸|тенге|тг\\.?)?)';
+  const N='((?:\\d{1,3}(?:\\s\\d{3})+|\\d+)(?:[.,]\\d+)?\\s*(?:к|тыс(?:яч[аи]?)?\\.?|тыщ[аи]?)?)(?![а-яё\\d])',D='(\\d{1,3})\\s*(?:дня|дней|день|дн|сут[а-яё]*|күн[а-яё]*)\\.?';
+  let q=p.match(new RegExp(D+'\\s*(?:по|на|[xх*×])\\s*'+N,'i')),k=q&&[+q[1],num(q[2])];
+  if(!q&&(q=p.match(new RegExp('по\\s*'+N+'\\s*(?:тенге|тг|₸)?\\s*(?:на\\s*)?'+D,'i'))))k=[+q[2],num(q[1])];
+  if(k&&k[0]>0&&k[1]>0){const g=guess(p,book);if(g?.cat!==RENT)return{items:null,sure:false};
+   if(/вчера|завтра|сегодня|\d+\s*(январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр)/i.test(p))sure=false;
+   items.push({...g,...(saysTax(p)?{tax:true}:{}),note:p.slice(0,200),amount:k[0]*k[1],date});continue}
+  const core=p.replace(/(?:с|без)\s+налог[а-яё]*(?:\s*10\s*%)?|безнал[а-яё]*|налич[а-яё]*|(?:(?:оплата|на|через)\s+)*(?:касп[а-яё]*|kaspi)|(?:^|\s)нал(?:ом)?(?=\s|$)/gi,' ').replace(/\s+/g,' ').trim();
+  let m=core.match(new RegExp('^(\\D+?)\\s+'+n+'$','i')),note,a;
+  if(m){note=m[1];a=num(m[2])}else if(m=core.match(new RegExp('^'+n+'\\s+(\\D+)$','i'))){a=num(m[1]);note=m[2]}
+  if(!m||!(a>0))return{items:null,sure:false};
+  const g=guess(note,ctx&&/(^|\s)(бензин|газ)/i.test(note)?'comp':book);
+  if(!g||/(^|\s)(встреч|созвон|позвон|кездесу|ертең|бүгін|вчера|позавчера|завтра|сегодня|понедельник|вторник|сред[ау]|четверг|пятниц|суббот|воскресень|январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр|числа|получил|вернул|продал|доллар|евро|рубл|напомни|надо|нужно|оплатить|купить)/i.test(note)||/[$€]/.test(p))sure=false;
+  items.push({type:g?.type||'out',cat:g?.cat||'Прочие расходы',...(g?.cat===RENT&&saysTax(p)?{tax:true}:{}),note:note.replace(/[-–—:]\s*$/,'').trim(),amount:a,date})}
+ return{items:items.length?items:null,sure:sure&&!!items.length}}
+function clean(x,today){const type=x?.type==='in'?'in':'out',amount=typeof x?.amount==='number'?Math.round(x.amount*100)/100:num(x?.amount);if(!(amount>0&&amount<1e12))return null;
+ const cat=Object.hasOwn(CATS[type],x.cat)?x.cat:OLD[x.cat]||x.cat;return{...(typeof x.rent==='string'&&/^[a-z0-9]{1,40}$/.test(x.rent)?{rent:x.rent}:{}),...(x.tax===true&&type==='in'&&cat===RENT?{tax:true}:{}),type,amount,cat:Object.hasOwn(CATS[type],cat)?cat:type==='in'?'Другой доход':'Прочие расходы',note:String(x.note||'').slice(0,200),date:okDate(x.date)?x.date:today}}
+// Доля партнёра в прибыли компрессора; убыток делится так же. Тиын округляется в пользу партнёра.
+const split=(net,pc)=>{const p=Math.round(net*pc)/100;return[Math.round((net-p)*100)/100,p]};
+// Аренды и их расходы. Расход относится к выбранной аренде, иначе к последней начатой на его дату.
+const rentDays=x=>{const m=String(x.note||'').match(/(\d{1,3})\s*(?:дня|дней|день|дн|сут|күн)/i);return m&&+m[1]>0?+m[1]:1};
+function rents(rows){const by=(a,b)=>a.date.localeCompare(b.date)||a.at-b.at,R=rows.filter(x=>x.type==='in'&&x.cat===RENT).sort(by).map(x=>({x,days:rentDays(x),inc:x.amount,tax:taxOf(x),out:0,cats:{}})),free=[];
+ for(const e of rows.filter(x=>x.type==='out'&&bookOf(x.cat)==='comp')){const r=R.find(r=>r.x.id===e.rent)||[...R].reverse().find(r=>r.x.date<e.date||r.x.date===e.date&&r.x.at<=e.at)||R.find(r=>r.x.date===e.date);if(!r){free.push(e);continue}r.out+=e.amount;r.cats[e.cat]=(r.cats[e.cat]||0)+e.amount}
+ return{list:R.reverse(),free}}
+// Покупка частями: сколько стоит всего; оплачено = записи этой категории с месяца from + pre (оплачено раньше)
+const buy=b=>{const t=num(String(b?.total??'').replace('.',','));return{name:String(b?.name||'').trim().slice(0,60),total:t>0?t:0,cat:Object.hasOwn(CATS.out,b?.cat)?b.cat:'Прочие расходы',from:/^\d{4}-\d\d$/.test(b?.from||'')?b.from:'',pre:Math.max(0,+b?.pre||0),at:+b?.at||Date.now()}};
+// Долги: кто взял деньги у человека; mine — у кого взял он сам
+const debt=d=>{const amount=num(String(d?.amount??'').replace('.',',')),back=Math.max(0,+d?.back||0);return{who:String(d?.who||'').trim().slice(0,80),tel:String(d?.tel||'').replace(/[^\d+ ()-]/g,'').trim().slice(0,30),amount:amount>0?amount:0,back:Math.min(back,amount>0?amount:0),date:okDate(d?.date)?d.date:'',due:okDate(d?.due)?d.due:'',at:+d?.at||Date.now(),...(d?.mine===true?{mine:true}:{})}};
+const owed=d=>Math.round((d.amount-d.back)*100)/100;
+const daysTo=(due,today)=>{const f=s=>{const[y,m,d]=s.split('-').map(Number);return Date.UTC(y,m-1,d)};return Math.round((f(due)-f(today))/864e5)};
+// Месяц — то же число следующего месяца; если такого нет, последний день.
+const nextMonth=s=>{const[y,m,d]=s.split('-').map(Number),e=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(d,e)))};
+// О долге на две недели и дольше предупреждаем за 3 дня, о коротком — за день.
+const soonDebt=(d,t)=>!!d.due&&daysTo(d.due,t)<=(d.date&&daysTo(d.due,d.date)>=14?3:1);
+// Планы: встречи и напоминания
+const okTime=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s||'');
+const plan=t=>({text:String(t?.text||'').trim().slice(0,300),due:okDate(t?.due)?t.due:'',time:okDate(t?.due)&&okTime(t?.time)?t.time:'',kind:t?.kind==='meet'?'meet':'todo',done:!!t?.done,at:+t?.at||Date.now(),...(t?.rep==='month'&&okDate(t?.due)?{rep:'month',day:t.day>=1&&t.day<=31?+t.day:+t.due.slice(8)}:{})});
+// Следующий месяц для повтора: число day, а если его нет в месяце — последнее.
+const nextRep=t=>{const[y,m]=t.due.split('-').map(Number),e=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(t.day,e)))};
+const late=(t,now)=>!t.done&&!!t.due&&(t.due+' '+(t.time||'99'))<iso(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+function ics(t){const q=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=t.due.replace(/-/g,''),[y,m,x]=t.due.split('-').map(Number);let when,al;
+ if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=t.kind==='meet'?'-PT1H':'PT0M'}
+ else{when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${iso(new Date(y,m-1,x+1)).replace(/-/g,'')}`;al='PT9H'}
+ return`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Moy uchet//RU\r\nBEGIN:VEVENT\r\nUID:${t.id}@moy-uchet\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}\r\n${when}${t.rep==='month'?'\r\nRRULE:FREQ=MONTHLY':''}\r\nSUMMARY:${q(t.text)}\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${q(t.text)}\r\nTRIGGER:${al}\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
+if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics};
