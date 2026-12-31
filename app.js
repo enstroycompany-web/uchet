@@ -45,7 +45,7 @@ function draw(){const comp=book==='comp',r=bt(month),now=today(),o=sum(r,'out'),
  $('cats').innerHTML=ring+cs.map(([c,v])=>`<button class="cat i" data-c="${esc(c)}">${pic(c)}<span class="g"><span class="row"><span>${esc(lab(c))}</span><b>${fmt(v)}</b></span><u><i style="width:${v/cs[0][1]*100}%;background:${color(c)}"></i></u></span></button>`).join('')||'<p class="mute">В этом месяце расходов пока нет. Запишите первый, и здесь появятся категории.</p>';
  const h=span().map(m=>[m,sum(bt(m),'out')]),hm=Math.max(...h.map(x=>x[1]),1);
  $('half').innerHTML=h.map(([m,v])=>`<button class="cat" data-m="${m}"><span class="row"><span>${mname(m)}</span><b>${fmt(v)}</b></span><u><i style="width:${v/hm*100}%"></i></u></button>`).join('');
- drawLog();drawList();drawTodo();drawDebts()}
+ drawLog();drawList();drawTodo();drawDebts();drawSave()}
 const line=(x,a)=>`<button class="li" ${a}>${pic(x.k||x.cat,40)}<span class="g"><span${x.note?' translate="no"':''}>${esc(x.note||lab(x.k||x.cat))}</span><span class="mute">${esc(lab(x.cat))}</span></span><b class="${x.type==='in'?'pos':''}">${x.type==='in'?'+':''}${fmt(x.amount)}</b></button>`;
 function drawLog(){const by={};
  for(const x of bt(month))if(x.type==='out'||book==='comp')by[x.cat]=(by[x.cat]||0)+x.amount;
@@ -93,6 +93,26 @@ function drawDebts(){for(const b of $('dseg').children)b.setAttribute('aria-pres
 async function saveDebt(d,id=nid()){if(!db){toast('Хранилище ещё не подключилось.');return false}try{await db.doc('debts/'+id).set(debt(d));return true}catch(e){oops(e);return false}}
 async function addTask(t,id=nid()){if(!db){toast('Хранилище ещё не подключилось.');return false}try{await db.doc('tasks/'+id).set(plan(t));return true}catch(e){oops(e);return false}}
 
+// Накопления: записи save/<id>, сумма со знаком. В расходы и доходы не входят.
+let saves=[],goal=0,oe=null;const stot=(skip='')=>Math.round(saves.reduce((s,x)=>s+(x.id===skip?0:x.amount),0)*100)/100,cleanSave=d=>({amount:Math.round((+d?.amount||0)*100)/100,note:String(d?.note||'').slice(0,100),date:okDate(d?.date)?d.date:today(),at:+d?.at||Date.now()});
+const sbar=t=>goal?`<span class="bar" style="display:block"><i style="width:${Math.max(0,Math.min(100,t/goal*100))}%;background:${color('save')}"></i></span><span class="mute" style="display:block">${t>=goal?'Цель '+fmt(goal)+' достигнута':'Цель '+fmt(goal)+', осталось '+fmt(goal-t)}</span>`:'';
+function drawSave(){const t=stot(),m=saves.filter(x=>x.date.startsWith(today().slice(0,7))),p=m.reduce((s,x)=>s+Math.max(0,x.amount),0),q=m.reduce((s,x)=>s+Math.max(0,-x.amount),0);
+ $('sav').innerHTML=book==='comp'?'':`<div class="rc"><button class="t" data-v="all">${pic('save',44)}<span class="g"><span class="mute">Накопления</span><b>${fmt(t)}</b></span><span class="mute" aria-hidden="true" style="font-size:24px">›</span></button>${sbar(t)}<div class="row" style="margin-top:8px;justify-content:flex-start"><button class="b p g" data-v="add">+ Отложить</button><button class="b g" data-v="take" ${t>0?'':'disabled'}>− Взять</button></div></div>`;
+ $('sv-sum').textContent=fmt(t);$('sv-take').disabled=!(t>0);$('sv-mon').textContent=m.length?'В этом месяце отложено '+fmt(p)+', взято '+fmt(q):'';$('sv-bar').innerHTML=sbar(t);
+ $('sv-list').innerHTML=[...saves].sort((a,b)=>b.date.localeCompare(a.date)||b.at-a.at).slice(0,300).map(x=>`<button class="li" data-o="${esc(x.id)}"><span class="g"><span${x.note?' translate="no"':''}>${esc(x.note||(x.amount>0?'Отложено':'Взято'))}</span><span class="mute">${dname(x.date)}</span></span><b class="${x.amount>0?'pos':'bad'}">${x.amount>0?'+':'−'}${fmt(Math.abs(x.amount))}</b></button>`).join('')||'<p class="mute" style="padding-top:8px">Пока пусто. Нажмите «+ Отложить» или напишите в чат: «отложил 50 000».</p>'}
+async function saveOp(x,id=nid()){if(!db){toast('Хранилище ещё не подключилось.');return false}try{await db.doc('save/'+id).set(cleanSave(x));return true}catch(e){oops(e);return false}}
+function openOp(x){oe=x;const take=x.amount<0;$('ot').textContent=take?'Взять из накоплений':'Отложить';$('o-has').textContent='В накоплениях: '+fmt(stot());$('o-amt').value=x.id?ns(Math.abs(x.amount)):'';$('o-note').value=x.note||'';$('o-note').placeholder=take?'На что':'Например, с зарплаты';$('o-date').value=x.date||today();$('o-xl').hidden=!take||!!x.id;$('o-exp').checked=false;$('o-err').textContent='';$('o-del').hidden=!x.id;$('od').showModal()}
+const vbtn=v=>{if(v==='all'){$('sv-goal').value=ns(goal);$('sv-err').textContent='';drawSave();$('vd').showModal();$('vd').scrollTop=0}else if(v)openOp({amount:v==='take'?-1:1})};
+$('sav').onclick=e=>vbtn(e.target.closest('[data-v]')?.dataset.v);$('sv-add').onclick=()=>vbtn('add');$('sv-take').onclick=()=>vbtn('take');$('sv-x').onclick=()=>$('vd').close();$('o-x').onclick=()=>$('od').close();$('od').onclose=()=>oe=null;
+$('sv-list').onclick=e=>{const x=saves.find(x=>x.id===e.target.closest('[data-o]')?.dataset.o);if(x)openOp(x)};
+$('vf').onsubmit=async e=>{e.preventDefault();const s=$('sv-goal').value.trim(),v=!s||s==='0'?0:num(s);if(!(v>=0)){$('sv-err').textContent='Введите сумму числом.';return}if(!db)return oops();try{await db.doc('prefs/goal').set({goal:v});$('sv-err').textContent='';$('sv-goal').blur();toast('Сохранено')}catch(x){oops(x)}};
+const few=v=>'В накоплениях только '+fmt(v)+'. Проверьте сумму.';
+$('of').onsubmit=async e=>{e.preventDefault();if(!oe)return;const x=oe,take=x.amount<0,a=num($('o-amt').value),d=$('o-date').value,has=stot(x.id),er=t=>$('o-err').textContent=t,note=$('o-note').value.trim(),exp=take&&!x.id&&$('o-exp').checked;
+ if(!(a>0))return er('Введите сумму.');if(!okDate(d))return er('Укажите дату.');if(take&&a>has)return er(few(has));if(!take&&has+a<0)return er('Столько уже взято из накоплений. Сначала исправьте, что взяли.');
+ const b=$('of').querySelector('.p');b.disabled=true;if(await saveOp({...x,amount:take?-a:a,note,date:d},x.id)){$('od').close();toast('В накоплениях: '+fmt(stot()));if(exp){const g=guess(note,'me');$('vd').close();open({type:'out',cat:g?.type==='out'?g.cat:'Прочие расходы',note,amount:a,date:d},'new')}}b.disabled=false};
+$('o-del').onclick=async()=>{const x=oe;if(x.amount>0&&stot(x.id)<0){$('o-err').textContent='Столько уже взято из накоплений. Сначала исправьте, что взяли.';return}$('od').close();try{await db.doc('save/'+x.id).delete();toast('Запись удалена',()=>saveOp(x,x.id))}catch(e){oops(e)}};
+const sinfo=()=>'В накоплениях: '+fmt(stot())+(goal?'\n'+(stot()>=goal?'Цель '+fmt(goal)+' достигнута':'Цель '+fmt(goal)+', осталось '+fmt(goal-stot())):'');
+
 // Чат
 const ask=()=>{const all=t=>Object.keys(CATS[t]).join(', ');return`Ты разбираешь сообщения в личном учёте. Сегодня ${today()}, ${new Date().toLocaleDateString('ru-RU',{weekday:'long'})}. Валюта — казахстанский тенге. Человек пишет по-русски или по-казахски.
 Верни только JSON: {"items":[{"type":"out"|"in","amount":число,"cat":"категория","note":"коротко, что это","date":"ГГГГ-ММ-ДД","tax":true|false}],"tasks":[{"kind":"meet"|"todo","text":"коротко, с кем и где","due":"ГГГГ-ММ-ДД или пусто","time":"ЧЧ:ММ или пусто","rep":"month" или ""}],"debts":[{"who":"имя","amount":число,"due":"ГГГГ-ММ-ДД или пусто","mine":true|false}],"paid":[{"who":"имя из списка","amount":число или 0 если вернули всё,"mine":true|false}],"buys":[{"name":"что покупает","total":полная стоимость,"cat":"категория расходов"}],"question":true|false}
@@ -122,6 +142,10 @@ const now0=()=>({debts:[],paid:[],buys:[]});
 const loose=s=>parse(s,today(),book);
 async function one(text,image,acc){const s=norm(text);
  try{if(isQ(s)){acc.t.push(reckon(s));return}
+  const v=stash(s,today());if(v){if(v.ask){acc.t.push(v.ask);return}
+   const P=text.split(/\n|;|,\s+/).filter(x=>x.trim());if(P.length>1&&P.every(x=>/\d/.test(x))){for(const x of P)await one(x,null,acc);return}
+   if(v.amount<0&&-v.amount>stot()){acc.t.push(few(stot()));return}if(!await saveOp(v)){acc.t.push('Не удалось сохранить.');return}
+   acc.t.push((v.amount>0?'Отложено: ':'Взято из накоплений: ')+fmt(Math.abs(v.amount))+'\n'+sinfo()+(v.amount<0?'\nВ расходы это не записано. Если уже потратили, запишите трату отдельно.':''));return}
   const t=talk(s,today(),dopen().map(d=>d.who),dopen(true).map(d=>d.who));
   if(t?.ask){acc.t.push(t.ask);return}
   if(t){await putDebts({...now0(),debts:t.debts.map(d=>debt({...d,back:0,date:today()})),paid:t.paid},acc);if(t.tasks.length)await put([],t.tasks.map(plan),acc);return}
@@ -133,7 +157,8 @@ async function one(text,image,acc){const s=norm(text);
   acc.t.push('Не понял запись. Напишите, на что и сколько, например «бензин 8000».\nНе записано: «'+text+'»')
  }catch(e){acc.t.push('Не удалось сохранить. Попробуйте ещё раз.\nНе записано: «'+text+'»')}}
 // Ответы на простые вопросы считает сама программа
-function reckon(s){const m=/прошл|өткен\s+ай/i.test(s)?shift(month,-1):span().find(k=>new RegExp('(^|\\s)'+MNK[+k.slice(5)-1],'i').test(s)||new RegExp('(^|\\s)'+MNR[+k.slice(5)-1].slice(0,3),'i').test(s)&&/(январ|феврал|март|апрел|ма[йея]|июн|июл|август|сентябр|октябр|ноябр|декабр)/i.test(s))||month,r=tx(m),N=mname(m).toLowerCase();
+function reckon(s){if(/накоп|копилк|отлож|сбереж|жина[қғд]/i.test(s))return sinfo();
+ const m=/прошл|өткен\s+ай/i.test(s)?shift(month,-1):span().find(k=>new RegExp('(^|\\s)'+MNK[+k.slice(5)-1],'i').test(s)||new RegExp('(^|\\s)'+MNR[+k.slice(5)-1].slice(0,3),'i').test(s)&&/(январ|феврал|март|апрел|ма[йея]|июн|июл|август|сентябр|октябр|ноябр|декабр)/i.test(s))||month,r=tx(m),N=mname(m).toLowerCase();
  const list=L=>L.map(d=>d.who+': '+fmt(owed(d))+(d.due?', '+dtext(d).toLowerCase():'')).join('\n');
  const mk=/қарызбын|кімге|беруім|беру\s+керек|тиіспін/i.test(s);if(!mk&&/қарыз|қайтар/i.test(s)||/мне\s+долж|мне\s+.*верн|кто\s+.*долж/i.test(s)){const L=dopen();return L.length?'Вам должны '+fmt(L.reduce((a,d)=>a+owed(d),0))+'\n'+list(L):'Вам никто не должен.'}
  if(mk||/я\s+.*долж|отдать|остал|закрыть/i.test(s)){const B=left(),L=dopen(true),t=lsum(B)+L.reduce((a,d)=>a+owed(d),0);return t?'Осталось отдать '+fmt(t)+'\n'+[...B.map(b=>b.n+': '+fmt(b.v)),list(L)].filter(Boolean).join('\n'):'Вы никому не должны.'}
@@ -178,7 +203,7 @@ $('xf').onsubmit=async e=>{e.preventDefault();if(busy)return;const er=t=>$('x-er
  setBusy(true);const a=acc0();await put(L,[],a);if(!a.items.length&&!a.dups.length){er(a.t[0]||'Не удалось сохранить.');setBusy(false);return}const p=px;$('xd').close();await gone(p);fin(a);if(phs.length&&!a.dups.length)openPh(phs[0])};
 // Резервная копия
 const lastKey='uchet-copy',lastAt=()=>{try{return+localStorage.getItem(lastKey)||0}catch{return 0}};
-$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+(LANG==='kk'?new Date(l).getDate()+' '+MNK[new Date(l).getMonth()].toLowerCase()+' '+new Date(l).getFullYear():new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})):'Копий ещё не было.';$('k-last').textContent+=' Версия программы: 8.';ocrReady(false).then(o=>$('k-ocr').textContent=o?'Чтение чеков без интернета: готово.':'Чтение чеков ещё скачивается, нужен интернет.');$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
+$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+(LANG==='kk'?new Date(l).getDate()+' '+MNK[new Date(l).getMonth()].toLowerCase()+' '+new Date(l).getFullYear():new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})):'Копий ещё не было.';$('k-last').textContent+=' Версия программы: 9.';ocrReady(false).then(o=>$('k-ocr').textContent=o?'Чтение чеков без интернета: готово.':'Чтение чеков ещё скачивается, нужен интернет.');$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
 $('k-save').onclick=async()=>{try{await store.save({filename:'moy-uchet-kopiya-'+today()+'.json',data:new Blob([JSON.stringify(store.dump())],{type:'application/json'})});try{localStorage.setItem(lastKey,Date.now())}catch{}$('kd').close();hint();toast('Копия готова')}catch{toast('Копия не сохранена.')}};
 $('k-load').onclick=()=>$('k-file').click();
 $('k-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=await store.restore(JSON.parse(await f.text()));$('kd').close();hint();toast('Загружено записей: '+n)}catch(x){toast('Это не копия «Мой учёт» или файл повреждён.')}};
@@ -219,7 +244,7 @@ $('ef').onsubmit=async e=>{e.preventDefault();if(!edit)return;const{x,from}=edit
  b.disabled=false};
 $('e-del').onclick=()=>{const{x}=edit;$('ed').close();remove(x)};
 // О программе
-$('ex').innerHTML=(LANG==='kk'?['түскі ас 3000, такси 1200','кеше азық-түлік 14 500','жалақы 350 000','Асхат 50 000 қарызға алды бір аптаға','ертең 15:00-де клиентпен кездесу','ай сайын 10-ы күні интернетке төлеу','тамаққа қанша кетті?']:['обед 3000, такси 1200','вчера продукты 14 500','зарплата 350 000','Асхат взял в долг 50 000 на неделю','завтра в 15:00 встреча с клиентом','каждое 10 число платить за интернет','сколько ушло на еду?']).map(t=>`<button type="button" class="b" translate="no">${t}</button>`).join('');
+$('ex').innerHTML=(LANG==='kk'?['түскі ас 3000, такси 1200','кеше азық-түлік 14 500','жалақы 350 000','жалақыдан 50 000 жинаққа салдым','жинақтан 10 000 алдым','Асхат 50 000 қарызға алды бір аптаға','ертең 15:00-де клиентпен кездесу','ай сайын 10-ы күні интернетке төлеу','тамаққа қанша кетті?']:['обед 3000, такси 1200','вчера продукты 14 500','зарплата 350 000','отложил 50 000 с зарплаты','взял из накоплений 10 000','Асхат взял в долг 50 000 на неделю','завтра в 15:00 встреча с клиентом','каждое 10 число платить за интернет','сколько ушло на еду?']).map(t=>`<button type="button" class="b" translate="no">${t}</button>`).join('');
 $('ib').onclick=()=>{$('id').showModal();$('id').scrollTop=0};$('i-x').onclick=()=>$('id').close();
 $('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('id').close();show('chat');$('say').value=b.textContent;grow();$('say').focus()};
 // Настройки второго учёта. Пока их не сохранили, раздел виден только тем, у кого уже есть такие записи.
@@ -308,6 +333,8 @@ function start(s={}){tab=['chat','home','list','todo','debts'].includes(s.tab)?s
   d.collection('tasks').onSnapshot(s=>{tasks=s.docs.map(x=>({...plan(x.data()),id:x.id}));drawTodo()},fail);
   d.collection('debts').onSnapshot(s=>{debts=s.docs.map(x=>({...debt(x.data()),id:x.id})).filter(d=>d.amount);drawDebts();drawTodo()},fail);
   d.collection('buys').onSnapshot(s=>{buys=s.docs.map(x=>({...buy(x.data()),id:x.id})).filter(b=>b.total);watch();drawBuys()},fail);
+  d.collection('save').onSnapshot(s=>{saves=s.docs.map(x=>({...cleanSave(x.data()),id:x.id})).filter(x=>x.amount);drawSave()},fail);
+  d.doc('prefs/goal').onSnapshot(s=>{goal=Math.max(0,+s.data()?.goal||0);drawSave()},fail);
   d.doc('prefs/biz').onSnapshot(s=>{bizDoc=s.data()||null;applyBiz()},fail);
   d.doc('prefs/partner').onSnapshot(s=>{const p=s.data()||{},n=String(p.name||'').slice(0,60),c=+p.pc;part=n&&c>0&&c<100?{name:n,pc:c}:{name:'',pc:0};draw()},fail);
   d.doc('prefs/main').onSnapshot(s=>{limit=+s.data()?.limit||0;draw()},fail)}).catch(fail);
