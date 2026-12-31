@@ -1,11 +1,16 @@
 // Разбор простых фраз без обращения к ИИ. Слова — начала слов.
 const CATS={
- out:{'Еда':'еда еду продукт магнум small смолл хлеб молок мяс овощ фрукт супермаркет кофе кафе обед ужин завтрак ресторан пицц суши доставк бургер донер чай','Квартира':'квартир аренд ипотек коммун комусл кск оси свет газ отоплен','Бензин и авто':'бензин заправк азс парковк автомойк шиномонтаж штраф','Транспорт':'такси яндекс автобус метро онай каршеринг','Дом и ремонт':'ремонт мебел посуд','Связь и подписки':'интернет связь телефон подписк билайн актив теле2 netflix spotify','Здоровье':'аптек лекарств врач стоматолог анализ клиник','Одежда':'одежд обув куртк кроссовк футболк джинс','Семья и дети':'школ садик игрушк подгузник кружок','Развлечения':'кино концерт игр театр боулинг','Лишние расходы':'лишн','Земля и недвижимость':'земл участок участк','Покупка машины':'машин авто','Рассрочка и кредиты':'рассрочк кредит','Бизнес':'реклам поставщик','Прочие расходы':'',
+ out:{'Еда':'еда еду продукт магнум small смолл хлеб молок мяс овощ фрукт супермаркет кофе кафе обед ужин завтрак ресторан пицц суши доставк бургер донер чай','Квартира':'квартир аренд ипотек коммун комусл кск оси свет газ отоплен','Бензин и авто':'бензин дизел солярк гсм заправк азс парковк автомойк шиномонтаж штраф','Транспорт':'такси яндекс автобус метро онай каршеринг','Дом и ремонт':'ремонт мебел посуд','Связь и подписки':'интернет связь телефон подписк билайн актив теле2 netflix spotify','Здоровье':'аптек лекарств врач стоматолог анализ клиник','Одежда':'одежд обув куртк кроссовк футболк джинс','Семья и дети':'школ садик игрушк подгузник кружок','Развлечения':'кино концерт игр театр боулинг','Лишние расходы':'лишн','Земля и недвижимость':'земл участок участк','Покупка машины':'машин авто','Рассрочка и кредиты':'рассрочк кредит','Бизнес':'реклам поставщик','Прочие расходы':'',
   'ГСМ и дизель':'','Бензин для компрессора':'','Газ для компрессора':'','Ремонт компрессора':'','Прочее по компрессору':''},
  in:{'Зарплата':'зарплат оклад преми','Продажи и заказы':'продаж заказ клиент','Возвраты':'возврат кэшбэк кешбэк','Другой доход':'доход','Аренда компрессора':''}};
 // Компрессор считается отдельно: раздел записи определяется её категорией.
 // Аренда — это доход: компрессор сдают клиентам.
 const RENT='Аренда компрессора',COMP=[RENT,'ГСМ и дизель','Бензин для компрессора','Газ для компрессора','Ремонт компрессора','Прочее по компрессору'];
+// Второй учёт можно выключить или назвать иначе. rent — сдача в аренду по дням (компрессор), tax — налог в процентах.
+const BIZ={on:true,rent:true,name:'Компрессор',tax:10,labels:{}};
+const GEN={[RENT]:'Доход','ГСМ и дизель':'Топливо','Бензин для компрессора':'Материалы','Газ для компрессора':'Помещение','Ремонт компрессора':'Ремонт','Прочее по компрессору':'Прочее'};
+const lab=c=>COMP.includes(c)?BIZ.labels[c]||(BIZ.rent&&BIZ.name==='Компрессор'?c:GEN[c]):c;
+function setBiz(d){const t=+d?.tax;BIZ.on=d?.on!==false;BIZ.rent=d?.rent===true;BIZ.name=String(d?.name||'').trim().slice(0,24)||'Бизнес';BIZ.tax=t>=0&&t<100?t:0;BIZ.labels={};for(const c of COMP){const v=String(d?.labels?.[c]||'').trim().slice(0,30);if(v)BIZ.labels[c]=v}}
 const bookOf=c=>COMP.includes(c)?'comp':'me';
 const OLD={'Другое':'Прочие расходы','Кредиты и долги':'Рассрочка и кредиты','Продукты':'Еда','Кафе и еда':'Еда','Дом и счета':'Квартира','Доход от компрессора':RENT,[RENT]:'Прочее по компрессору'};
 const pad=n=>String(n).padStart(2,'0');
@@ -21,6 +26,9 @@ function guess(t,book){const w=t.toLowerCase().split(/[^a-zа-яёәғқңөұү
  if(has('лишн'))return{type:'out',cat:'Лишние расходы'};
  if(has('рассрочк'))return{type:'out',cat:'Рассрочка и кредиты'};
  if(has('машин')&&has('ремонт мойк масл запчаст страхов техосмотр'))return{type:'out',cat:'Бензин и авто'};
+ if(BIZ.on&&BIZ.name!=='Компрессор'){const st=s=>s.toLowerCase().split(/[^a-zа-яёәғқңөұүһі0-9]+/).filter(x=>x.length>3).map(x=>x.slice(0,Math.max(4,x.length-2))),hit=s=>st(s).some(k=>w.some(x=>x.startsWith(k)));
+  if(book==='comp'||hit(BIZ.name)){for(const c of COMP.slice(1,-1))if(hit(lab(c)))return{type:'out',cat:c};if(has('доход продал продаж оплат клиент выручк заработ заказ приход сдал аренд')||hit(lab(RENT)))return{type:'in',cat:RENT};return{type:'out',cat:'Прочее по компрессору'}}}
+ else if(BIZ.on){
  const comp=has('компрессор компресор'),sold=has('сдал сдаю сдан сдаем сдаём')&&!has('квартир комнат дом');
  const fuel=has('дизтопл солярк гсм')||w.some(x=>/^дизел(ь|я|ю|ем|е)?$/.test(x));
  if(comp||fuel||sold||book==='comp'){
@@ -29,20 +37,20 @@ function guess(t,book){const w=t.toLowerCase().split(/[^a-zа-яёәғқңөұү
   if(w.some(x=>/^газ(а|у|ом)?$/.test(x)))return{type:'out',cat:'Газ для компрессора'};
   if(has('ремонт запчаст фильтр масл шланг ремен'))return{type:'out',cat:'Ремонт компрессора'};
   if(sold||has('аренд прокат доход оплат клиент выручк заработ'))return{type:'in',cat:RENT};
-  return{type:'out',cat:'Прочее по компрессору'}}
+  return{type:'out',cat:'Прочее по компрессору'}}}
  for(const type of['in','out'])for(const c in CATS[type])if(CATS[type][c].split(' ').some(k=>k&&w.some(x=>x.startsWith(k))))return{type,cat:c};return null}
 // Налог 10% берётся с суммы аренды. По умолчанию он есть; нет — только если сказано «наличные», «Kaspi» или «без налога».
-const taxOf=x=>x.type==='in'&&x.tax?Math.round(x.amount*10)/100:0;
-const saysTax=t=>/безнал|(^|\s)с\s+налог/i.test(t)||!/налич|касп|kaspi|без\s+налог|қолма|(^|[\s,])(нал|налом|кэш|кеш)(?=$|[\s,.])/i.test(t);
+const taxOf=x=>x.type==='in'&&x.tax?Math.round(x.amount*BIZ.tax)/100:0;
+const saysTax=t=>BIZ.tax>0&&(/безнал|(^|\s)с\s+налог/i.test(t)||!/налич|касп|kaspi|без\s+налог|қолма|(^|[\s,])(нал|налом|кэш|кеш)(?=$|[\s,.])/i.test(t));
 // {items, sure}: sure=false — лучше спросить ИИ. items=null — не разобрано.
 function parse(text,date,book){if(/(^|\s)(стоимост|стоит|стоят|цена|общая|осталось)/i.test(text)||/(^|\s)(в\s+долг|долг|должен|занял|одолж|взаймы|қарыз)/i.test(text))return{items:null,sure:false};
- const items=[],ctx=/компрес|гсм|дизел|солярк/i.test(text);let sure=true;
+ const items=[],ctx=BIZ.on&&BIZ.name==='Компрессор'&&/компрес|гсм|дизел|солярк/i.test(text);let sure=true;
  for(const p of text.replace(/,\s*(?=(?:с\s+|без\s+|за\s+|на\s+|через\s+|оплата\s+)*(?:налог|безнал|нал|касп|kaspi))/gi,' ').split(/\n|;|,\s+/).map(s=>s.trim()).filter(Boolean)){
   const n='(\\d[\\d\\s]*(?:[.,]\\d+)?\\s*(?:(?:к|тыс(?:яч[аи]?)?\\.?|тыщ[аи]?|млн\\.?)(?![а-яё]))?\\s*(?:₸|тенге|тг\\.?)?)';
   const N='((?:\\d{1,3}(?:\\s\\d{3})+|\\d+)(?:[.,]\\d+)?\\s*(?:к|тыс(?:яч[аи]?)?\\.?|тыщ[аи]?)?)(?![а-яё\\d])',D='(\\d{1,3})\\s*(?:дня|дней|день|дн|сут[а-яё]*|күн[а-яё]*)\\.?';
   let q=p.match(new RegExp(D+'\\s*(?:по|на|[xх*×])\\s*'+N,'i')),k=q&&[+q[1],num(q[2])];
   if(!q&&(q=p.match(new RegExp('по\\s*'+N+'\\s*(?:тенге|тг|₸)?\\s*(?:на\\s*)?'+D,'i'))))k=[+q[2],num(q[1])];
-  if(k&&k[0]>0&&k[1]>0){const g=guess(p,book);if(g?.cat!==RENT)return{items:null,sure:false};
+  if(BIZ.on&&BIZ.rent&&k&&k[0]>0&&k[1]>0){const g=guess(p,book);if(g?.cat!==RENT)return{items:null,sure:false};
    if(/вчера|завтра|сегодня|\d+\s*(январ|феврал|март|апрел|ма[яй]|июн|июл|август|сентябр|октябр|ноябр|декабр)/i.test(p))sure=false;
    items.push({...g,...(saysTax(p)?{tax:true}:{}),note:p.slice(0,200),amount:k[0]*k[1],date});continue}
   const core=p.replace(/(?:с|без)\s+налог[а-яё]*(?:\s*10\s*%)?|безнал[а-яё]*|налич[а-яё]*|(?:(?:оплата|на|через)\s+)*(?:касп[а-яё]*|kaspi)|(?:^|\s)нал(?:ом)?(?=\s|$)/gi,' ').replace(/\s+/g,' ').trim();
@@ -82,4 +90,4 @@ function ics(t){const q=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').repla
  if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=t.kind==='meet'?'-PT1H':'PT0M'}
  else{when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${iso(new Date(y,m-1,x+1)).replace(/-/g,'')}`;al='PT9H'}
  return`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Moy uchet//RU\r\nBEGIN:VEVENT\r\nUID:${t.id}@moy-uchet\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}\r\n${when}${t.rep==='month'?'\r\nRRULE:FREQ=MONTHLY':''}\r\nSUMMARY:${q(t.text)}\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${q(t.text)}\r\nTRIGGER:${al}\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
-if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics};
+if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics,BIZ,setBiz,lab};

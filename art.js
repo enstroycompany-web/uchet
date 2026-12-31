@@ -31,7 +31,8 @@ const ART={
 'Возвраты':['#2b9aa8',`<circle ${w} cx="24" cy="24" r="16"/><path fill="#2b9aa8" d="M22 14v5c9 0 11 5 11 12-2-4-5-5-11-5v5l-9-8.500z"/>`],
 'Другой доход':['#4f9a2f',`<circle ${y} cx="24" cy="24" r="16"/><path ${w} d="M22 15h4v7h7v4h-7v7h-4v-7h-7v-4h7z"/>`]};
 const color=c=>(ART[c]||ART['Прочие расходы'])[0];
-const pic=(c,s=42)=>`<svg class="pic" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="${color(c)}"/>${(ART[c]||ART['Прочие расходы'])[1]}</svg>`;
+const glyph=c=>COMP.includes(c)&&BIZ.name!=='Компрессор'?ART[c===RENT?'Продажи и заказы':c.startsWith('Ремонт')?c:'Бизнес'][1]:(ART[c]||ART['Прочие расходы'])[1];
+const pic=(c,s=42)=>`<svg class="pic" width="${s}" height="${s}" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="12" fill="${color(c)}"/>${glyph(c)}</svg>`;
 const SCENE=`<svg viewBox="0 0 720 300" role="img" aria-label="Город у гор: дом, машина, заправка и магазин" preserveAspectRatio="xMidYMax slice">
 <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1240e0"/><stop offset="1" stop-color="#8fb4ff"/></linearGradient></defs>
 <path fill="url(#sky)" d="M0 0h720v300H0z"/><circle cx="560" cy="72" r="34" fill="#ffd84a"/>
