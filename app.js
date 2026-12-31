@@ -147,9 +147,9 @@ $('card').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b
  if(b.dataset.dup){b.disabled=true;const r=await save(card.dups);if(r){const a=acc0();a.items=r;fin(a)}else b.disabled=false}};
 const ready=()=>{if(db)return true;toast('Ещё подключаюсь. Попробуйте через несколько секунд.');return false};
 // Перенос записей кодом: UCHET1:<сжатая копия в base64>
-async function unpack(t){const b=Uint8Array.from(atob(t.replace(/^\s*UCHET1:/,'').replace(/[^A-Za-z0-9+/=]/g,'')),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text())}
+async function unpack(t){const b=Uint8Array.from(atob(decodeURIComponent(t.replace(/%(?![0-9a-f]{2})/gi,'')).replace(/^[\s\S]*?uchet1\s*:/i,'').replace(/[^A-Za-z0-9+/=]/g,'')),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text())}
 async function go(){const text=$('say').value.trim();if(!text||busy||!ready())return;
- if(/^UCHET1:/.test(text)){$('say').value='';grow();setBusy(true);try{const n=await store.restore(await unpack(text));setBusy(false);hint();draw();showCard({t:'Готово. Перенесено записей: '+n});$('hh').scrollIntoView({block:'start'})}catch{setBusy(false);showCard({t:'Код вставлен не полностью. Скопируйте его ещё раз целиком.'})}return}
+ if(/^\W*uchet1\s*:/i.test(text)){$('say').value='';grow();setBusy(true);try{const n=await store.restore(await unpack(text));setBusy(false);hint();draw();showCard({t:'Готово. Перенесено записей: '+n});$('hh').scrollIntoView({block:'start'})}catch{setBusy(false);showCard({t:'Код вставлен не полностью. Скопируйте его ещё раз целиком.'})}return}
  $('say').value='';grow();setBusy(true);say('u',text);showCard({t:'Записываю…',wait:1});const a=acc0();await one(text,null,a);fin(a)}
 const grow=()=>{const e=$('say');e.style.height='auto';e.style.height=Math.min(130,e.scrollHeight+2)+'px'};$('say').oninput=grow;
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(),'image/jpeg',.85))}finally{URL.revokeObjectURL(u)}}
@@ -165,7 +165,7 @@ $('x-x').onclick=()=>$('xd').close();$('x-del').onclick=async()=>{const p=px;$('
 $('xf').onsubmit=async e=>{e.preventDefault();const t=$('x-say').value.trim();if(!t||busy)return;setBusy(true);const a=acc0();await one(/^[\d\s.,]+$/.test(t)?'прочие '+t:t,null,a);if(!a.items.length&&!a.dups.length){$('x-err').textContent=a.t[0]||'Не понял запись.';setBusy(false);return}const p=px;$('xd').close();await gone(p);fin(a)};
 // Резервная копия
 const lastKey='uchet-copy',lastAt=()=>{try{return+localStorage.getItem(lastKey)||0}catch{return 0}};
-$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Копий ещё не было.';$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
+$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'}):'Копий ещё не было.';$('k-last').textContent+=' Версия программы: 3.';$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
 $('k-save').onclick=async()=>{try{await store.save({filename:'moy-uchet-kopiya-'+today()+'.json',data:new Blob([JSON.stringify(store.dump())],{type:'application/json'})});try{localStorage.setItem(lastKey,Date.now())}catch{}$('kd').close();hint();toast('Копия готова')}catch{toast('Копия не сохранена.')}};
 $('k-load').onclick=()=>$('k-file').click();
 $('k-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=await store.restore(JSON.parse(await f.text()));$('kd').close();hint();toast('Загружено записей: '+n)}catch(x){toast('Это не копия «Мой учёт» или файл повреждён.')}};
