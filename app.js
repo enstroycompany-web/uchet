@@ -146,7 +146,11 @@ const acc0=()=>({t:[],items:[],dups:[]});
 $('card').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x)return showCard(null);if(b.dataset.id){const x=find(b.dataset.id);if(x)open(x,'db');return}
  if(b.dataset.dup){b.disabled=true;const r=await save(card.dups);if(r){const a=acc0();a.items=r;fin(a)}else b.disabled=false}};
 const ready=()=>{if(db)return true;toast('Ещё подключаюсь. Попробуйте через несколько секунд.');return false};
-async function go(){const text=$('say').value.trim();if(!text||busy||!ready())return;$('say').value='';grow();setBusy(true);say('u',text);showCard({t:'Записываю…',wait:1});const a=acc0();await one(text,null,a);fin(a)}
+// Перенос записей кодом: UCHET1:<сжатая копия в base64>
+async function unpack(t){const b=Uint8Array.from(atob(t.replace(/^\s*UCHET1:/,'').replace(/[^A-Za-z0-9+/=]/g,'')),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text())}
+async function go(){const text=$('say').value.trim();if(!text||busy||!ready())return;
+ if(/^UCHET1:/.test(text)){$('say').value='';grow();setBusy(true);try{const n=await store.restore(await unpack(text));setBusy(false);hint();draw();showCard({t:'Готово. Перенесено записей: '+n});$('hh').scrollIntoView({block:'start'})}catch{setBusy(false);showCard({t:'Код вставлен не полностью. Скопируйте его ещё раз целиком.'})}return}
+ $('say').value='';grow();setBusy(true);say('u',text);showCard({t:'Записываю…',wait:1});const a=acc0();await one(text,null,a);fin(a)}
 const grow=()=>{const e=$('say');e.style.height='auto';e.style.height=Math.min(130,e.scrollHeight+2)+'px'};$('say').oninput=grow;
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const k=Math.min(1,1600/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(),'image/jpeg',.85))}finally{URL.revokeObjectURL(u)}}
 // Чеки: фото ждёт в телефоне, пока не введена сумма
@@ -169,7 +173,7 @@ function hint(){const app=navigator.standalone||matchMedia('(display-mode: stand
  $('first').innerHTML=!n?`<div class="rc" style="margin-top:14px"><b>${app?'Загрузите ваши записи':'Сначала добавьте на экран «Домой»'}</b><p class="mute" style="margin:4px 0 10px">${app?'Выберите файл с копией, и всё появится здесь.':'Нажмите «Поделиться», затем «На экран „Домой“». Дальше открывайте программу только с иконки и загрузите записи уже там.'}</p>${app?'<button class="b p" data-h="load">Загрузить копию</button>':''}</div>`:`<div class="rc" style="margin-top:14px"><b>Сохраните копию записей</b><p class="mute" style="margin:4px 0 10px">Если телефон потеряется, без копии записи не вернуть.</p><button class="b p" data-h="copy">Сохранить копию</button></div>`}
 $('first').onclick=e=>{const k=e.target.closest('[data-h]')?.dataset.h;if(k==='load')$('k-file').click();if(k==='copy')$('bk').onclick()};
 store.ready.then(()=>{hint();loadPh()},()=>{});
-if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol!=='file:'){const had=!!navigator.serviceWorker.controller;let once=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!once&&!busy&&!$('say').value&&!document.querySelector('dialog[open]')){once=true;location.reload()}});navigator.serviceWorker.register('sw.js').catch(()=>{})}
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';photos(fs)};
 $('say').onpaste=e=>{const fs=[...e.clipboardData?.files||[]].filter(f=>f.type.startsWith('image/'));if(fs.length&&true){e.preventDefault();photos(fs)}};
 $('shot').onclick=()=>$('file').click();$('cf').onsubmit=e=>{e.preventDefault();go()};
