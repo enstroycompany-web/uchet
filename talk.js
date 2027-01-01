@@ -86,6 +86,17 @@ function ktalk(s,tel,today,theirs,mine){const back=/(^|\s)(қайтар(ды|д�
 function regular(text,today){const t=text.replace(/ежемесячно/gi,'каждый месяц').replace(/(^|\s)(\d{1,2})\s*-?\s*(?:го|е)(?=\s|$|,)(?!\s*числ)/gi,'$1$2 числа');const n=norm(t);if(!/кажд[а-яё]+\s+(месяц|\d{1,2}(-?[а-яё]{1,2})?\s+числ)/i.test(n)||/(^|\s)(получа|приход|поступа|долг|қарыз|взял)/i.test(n))return null;
  const out=[];let b='';for(const p of n.split(/\n|;|,\s+/)){b=b?b+' '+p:p;const f=dates(b.replace(/(^|\s)каждый\s+месяц(?=$|\s)/gi,' '),today,1),m=money(f.rest);if(f.date&&m&&m.v>=100){const name=tidy(m.rest.replace(/(^|\s)(надо|нужно|платить|заплатить|оплатить|оплачивать|плачу|оплата|за|и|ещё|еще|это|напомни|напоминай|төлеу|керек)(?=$|\s)/gi,' ').replace(/(^|\s)(надо|нужно|платить|заплатить|за|и)(?=$|\s)/gi,' '));out.push({name:name?name[0].toUpperCase()+name.slice(1):'Платёж',amount:m.v,day:+f.date.slice(8)});b=''}}
  if(!out.length)return null;return{pays:out,left:b}}
+// Список работников: «1. Ерлан 350000 + бонус 5 го числа». По одному в строке или через запятую
+const ORD={перв:1,втор:2,трет:3,четв:4,пят:5,шест:6,седьм:7,восьм:8,девят:9,десят:10,пятнадцат:15,двадцат:20};
+function staff(text){const W=/(^|[\s.,+:;)(])(зп|з\/п|зарплат[а-яё]*|оклад[а-яё]*|бонус[а-яё]*|kpi|кпи|преми[а-яё]*|жалақы[а-яғқңіөұү]*|айлық[а-яғқңіөұү]*|бонустар|сыйақы|сыйлықақы)(?=$|[\s.,+:;)(])/gi;
+ if(text.search(W)<0||/(^|\s)(получил|получаю|получу|пришл|приш[её]л|дали|выдал|отдал|оплатил|заплатил|перев[её]л|вернул|взял|долг|қарыз|алдым|бердім|төледім)/i.test(text))return null;
+ let t=text.replace(/\r/g,'').replace(/[\u00a0\u202f]/g,' ').replace(/(^|\s)\d{1,2}[.)]\s+(?=[a-zа-яёәғқңөұүһі])/gi,'\n');let L=t.split(/\n/).map(s=>s.trim()).filter(Boolean);if(L.length===1)L=L[0].split(/;|,(?!\d)|\.\s+/).map(s=>s.trim()).filter(Boolean);
+ const list=[],left=[];for(const raw of L){let s=' '+raw.replace(/^[-–—•*]\s*/,'')+' ',day=0;s=s.replace(new RegExp('\\s('+Object.keys(ORD).sort((a,b)=>b.length-a.length).join('|')+')(?:ого|ьего|ое|ые)\\s+(?=числ)','i'),(_,o)=>' '+ORD[o.toLowerCase()]+' ');
+  s=s.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого|е|ое|ші|шы|нші|ншы|інші|ыншы)?\s*(?:числ[а-яё]*|күні|күн)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});if(!day)s=s.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});
+  const plus=[];s=s.replace(W,(_,a,w)=>{if(/^(бонус|преми|сыйа|сыйл)/i.test(w))plus.push('бонус');else if(/^(kpi|кпи)/i.test(w))plus.push('KPI');return a+' '}).replace(/\+/g,' ').replace(/\s(плюс|и|каждый месяц|каждого месяца|ай сайын|надо|нужно|платить|заплатить|төлеу|керек)(?=\s)/gi,' ').replace(/[(),;:]/g,' ');
+  const m=money(norm(s)),who=m?tidy(m.rest).replace(/[^a-zа-яёәғқңөұүһі .-]/gi,' ').replace(/\s+/g,' ').replace(/^[ .-]+|[ .-]+$/g,''):'';
+  if(day>=1&&day<=31&&m&&m.v>=1000&&who&&who.split(' ').length<=3&&!/\d/.test(m.rest))list.push({who:who.replace(/(^|\s)[a-zа-яёәғқңөұүһі]/g,c=>c.toUpperCase()).slice(0,40),amount:m.v,day,plus:[...new Set(plus)].join(' + ')});else left.push(raw)}
+ return list.length&&(list.length>1||!left.length)?{list,left}:null}
 // Накопления: «отложил 50 000», «взял из накоплений 10 000», «жинаққа 50 мың салдым». amount со знаком.
 function stash(s,today){const noun=/(^|\s)(накопл|накопит|копилк|сбережен|отложенн|жинақ|жинағ)/i.test(s),put=/(^|\s)(отложил[аи]?|накопил[аи]?|жинадым|жинадық|үнемдедім)(?=$|[\s,.!])/i.test(s);
  if(!noun&&!put||/(^|\s)(напомн|долг|қарыз|еске\s+сал)/i.test(s))return null;
@@ -120,4 +131,4 @@ function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
   return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,...(!w.date&&w.time&&!w.rep?{auto:1}:{}),kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
-if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular};
+if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular,staff};

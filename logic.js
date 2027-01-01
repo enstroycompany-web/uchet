@@ -43,7 +43,7 @@ function guess(t,book){const w=t.toLowerCase().split(/[^a-zа-яёәғқңөұү
   return{type:'out',cat:'Прочее по компрессору'}}}
  for(const type of['in','out'])for(const c in CATS[type])if(CATS[type][c].split(' ').some(k=>k&&w.some(x=>at(x,k))))return{type,cat:c};return null}
 // Платёж каждый месяц: paid — последний оплаченный месяц, from — с какого месяца начинать
-const okM=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||''),pay=d=>{const a=+d?.amount,n=Math.round(+d?.day),b=d?.before==null||d.before===''?3:Math.round(+d.before);return{name:String(d?.name||'').trim().slice(0,80),amount:a>0?Math.round(a*100)/100:0,day:n>=1&&n<=31?n:1,before:b>=0&&b<=14?b:3,cat:CATS.out[d?.cat]!==undefined?d.cat:'Прочие расходы',from:okM(d?.from)?d.from:iso(new Date()).slice(0,7),paid:okM(d?.paid)?d.paid:'',at:+d?.at||Date.now()}};
+const okM=m=>/^\d{4}-(0[1-9]|1[0-2])$/.test(m||''),pay=d=>{const a=+d?.amount,n=Math.round(+d?.day),b=d?.before==null||d.before===''?3:Math.round(+d.before);return{name:String(d?.name||'').trim().slice(0,80),amount:a>0?Math.round(a*100)/100:0,day:n>=1&&n<=31?n:1,before:b>=0&&b<=14?b:3,cat:CATS.out[d?.cat]!==undefined?d.cat:'Прочие расходы',from:okM(d?.from)?d.from:iso(new Date()).slice(0,7),paid:okM(d?.paid)?d.paid:'',at:+d?.at||Date.now(),...(d?.plus?{plus:String(d.plus).slice(0,30)}:{})}};
 const payDue=p=>{const m=p.paid>=p.from?shift(p.paid,1):p.from,[y,k]=m.split('-').map(Number);return m+'-'+pad(Math.min(p.day,new Date(y,k,0).getDate()))};
 const payCat=n=>{const g=guess(n);return g?.type==='out'?g.cat:/зарплат|жалақы|оклад|аванс/i.test(n)?'Работники':'Прочие расходы'};
 // Вид рекламы по словам в записи
