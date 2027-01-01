@@ -91,8 +91,10 @@ const plan=t=>({text:String(t?.text||'').trim().slice(0,300),due:okDate(t?.due)?
 // Следующий месяц для повтора: число day, а если его нет в месяце — последнее.
 const nextRep=t=>{const[y,m]=t.due.split('-').map(Number),e=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(t.day,e)))};
 const late=(t,now)=>!t.done&&!!t.due&&(t.due+' '+(t.time||'99'))<iso(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
+// За сколько минут напоминать: за час и за 10 минут; если столько уже не осталось, то в само время
+const offs=(t,from)=>{const m=(new Date(t.due+'T'+t.time+':00')-from)/6e4,o=[60,10].filter(x=>m>x);return o.length===2?o:[...o,0]};
 function ics(t){const q=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=t.due.replace(/-/g,''),[y,m,x]=t.due.split('-').map(Number);let when,al;
- if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=t.kind==='meet'?['-PT1H','PT0M']:['PT0M']}
+ if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=offs(t,Date.now()).map(x=>x===60?'-PT1H':x?'-PT10M':'PT0M')}
  else{when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${iso(new Date(y,m-1,x+1)).replace(/-/g,'')}`;al=['PT9H']}
  return`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Moy uchet//RU\r\nBEGIN:VEVENT\r\nUID:${t.id}@moy-uchet\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}\r\n${when}${t.rep==='month'?'\r\nRRULE:FREQ=MONTHLY':''}\r\nSUMMARY:${q(t.text)}${al.map(a=>`\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${q(t.text)}\r\nTRIGGER:${a}\r\nEND:VALARM`).join('')}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
-if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics,BIZ,setBiz,lab};
+if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics,offs,BIZ,setBiz,lab};
