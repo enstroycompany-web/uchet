@@ -82,6 +82,10 @@ function ktalk(s,tel,today,theirs,mine){const back=/(^|\s)(қайтар(ды|д�
  const who=name(a.rest,my||/берд[іi][мк]/i.test(s)||/қарызы(\s|$)/i.test(s));
  if(!who)return{ask:'Не понял имя. Напишите так: «Данияр взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
  return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
+// Платежи каждый месяц: «каждый месяц 5 числа зарплата Ерлану 200 000, 10 числа аренда помещения 300 000»
+function regular(text,today){const t=text.replace(/ежемесячно/gi,'каждый месяц').replace(/(^|\s)(\d{1,2})\s*-?\s*(?:го|е)(?=\s|$|,)(?!\s*числ)/gi,'$1$2 числа');const n=norm(t);if(!/кажд[а-яё]+\s+(месяц|\d{1,2}(-?[а-яё]{1,2})?\s+числ)/i.test(n)||/(^|\s)(получа|приход|поступа|долг|қарыз|взял)/i.test(n))return null;
+ const out=[];let b='';for(const p of n.split(/\n|;|,\s+/)){b=b?b+' '+p:p;const f=dates(b.replace(/(^|\s)каждый\s+месяц(?=$|\s)/gi,' '),today,1),m=money(f.rest);if(f.date&&m&&m.v>=100){const name=tidy(m.rest.replace(/(^|\s)(надо|нужно|платить|заплатить|оплатить|оплачивать|плачу|оплата|за|и|ещё|еще|это|напомни|напоминай|төлеу|керек)(?=$|\s)/gi,' ').replace(/(^|\s)(надо|нужно|платить|заплатить|за|и)(?=$|\s)/gi,' '));out.push({name:name?name[0].toUpperCase()+name.slice(1):'Платёж',amount:m.v,day:+f.date.slice(8)});b=''}}
+ if(!out.length)return null;return{pays:out,left:b}}
 // Накопления: «отложил 50 000», «взял из накоплений 10 000», «жинаққа 50 мың салдым». amount со знаком.
 function stash(s,today){const noun=/(^|\s)(накопл|накопит|копилк|сбережен|отложенн|жинақ|жинағ)/i.test(s),put=/(^|\s)(отложил[аи]?|накопил[аи]?|жинадым|жинадық|үнемдедім)(?=$|[\s,.!])/i.test(s);
  if(!noun&&!put||/(^|\s)(напомн|долг|қарыз|еске\s+сал)/i.test(s))return null;
@@ -112,4 +116,4 @@ function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
   return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,...(!w.date&&w.time&&!w.rep?{auto:1}:{}),kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
-if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash};
+if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular};

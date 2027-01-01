@@ -15,7 +15,7 @@ const db={doc:p=>({set:v=>write(p,copy(v)),update:async v=>{await load;if(!mem.h
 const save=async({filename,data})=>{const f=new File([data],filename,{type:data.type});if(navigator.canShare?.({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')throw e}}
  const u=URL.createObjectURL(f),a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
 window.claude={use:async n=>n==='db'?db:n==='downloads'?{save}:null};
-const okPath=p=>/^(months\/\d{4}-\d\d\/tx|debts|tasks|buys|prefs|save)\/[A-Za-z0-9_-]{1,60}$/.test(p);
+const okPath=p=>/^(months\/\d{4}-\d\d\/tx|debts|tasks|buys|prefs|save|pays)\/[A-Za-z0-9_-]{1,60}$/.test(p);
 window.store={save,ready:load,size:()=>mem.size,
  dump:()=>({app:'moy-uchet',v:1,at:new Date().toISOString(),docs:Object.fromEntries([...mem].map(([k,v])=>[k,copy(v)]))}),
  async restore(j){if(j?.app!=='moy-uchet'||!j.docs||typeof j.docs!=='object')throw Error('format');await load;const L=Object.entries(j.docs).filter(([p,v])=>okPath(p)&&v&&typeof v==='object'&&!Array.isArray(v));if(!L.length)throw Error('empty');
