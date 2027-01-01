@@ -88,15 +88,30 @@ function regular(text,today){const t=text.replace(/ежемесячно/gi,'ка
  if(!out.length)return null;return{pays:out,left:b}}
 // Список работников: «1. Ерлан 350000 + бонус 5 го числа». По одному в строке или через запятую
 const ORD={перв:1,втор:2,трет:3,четв:4,пят:5,шест:6,седьм:7,восьм:8,девят:9,десят:10,пятнадцат:15,двадцат:20};
-function staff(text){const W=/(^|[\s.,+:;)(])(зп|з\/п|зарплат[а-яё]*|оклад[а-яё]*|бонус[а-яё]*|kpi|кпи|преми[а-яё]*|жалақы[а-яғқңіөұү]*|айлық[а-яғқңіөұү]*|бонустар|сыйақы|сыйлықақы)(?=$|[\s.,+:;)(])/gi;
- if(text.search(W)<0||/(^|\s)(получил|получаю|получу|пришл|приш[её]л|дали|выдал|отдал|оплатил|заплатил|перев[её]л|вернул|взял|долг|қарыз|алдым|бердім|төледім)/i.test(text))return null;
- let t=text.replace(/\r/g,'').replace(/[\u00a0\u202f]/g,' ').replace(/(^|\s)\d{1,2}[.)]\s+(?=[a-zа-яёәғқңөұүһі])/gi,'\n');let L=t.split(/\n/).map(s=>s.trim()).filter(Boolean);if(L.length===1)L=L[0].split(/;|,(?!\d)|\.\s+/).map(s=>s.trim()).filter(Boolean);
- const list=[],left=[];for(const raw of L){let s=' '+raw.replace(/^[-–—•*]\s*/,'')+' ',day=0;s=s.replace(new RegExp('\\s('+Object.keys(ORD).sort((a,b)=>b.length-a.length).join('|')+')(?:ого|ьего|ое|ые)\\s+(?=числ)','i'),(_,o)=>' '+ORD[o.toLowerCase()]+' ');
-  s=s.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого|е|ое|ші|шы|нші|ншы|інші|ыншы)?\s*(?:числ[а-яё]*|күні|күн)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});if(!day)s=s.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});
-  const plus=[];s=s.replace(W,(_,a,w)=>{if(/^(бонус|преми|сыйа|сыйл)/i.test(w))plus.push('бонус');else if(/^(kpi|кпи)/i.test(w))plus.push('KPI');return a+' '}).replace(/\+/g,' ').replace(/\s(плюс|и|каждый месяц|каждого месяца|ай сайын|надо|нужно|платить|заплатить|төлеу|керек)(?=\s)/gi,' ').replace(/[(),;:]/g,' ');
-  const m=money(norm(s)),who=m?tidy(m.rest).replace(/[^a-zа-яёәғқңөұүһі .-]/gi,' ').replace(/\s+/g,' ').replace(/^[ .-]+|[ .-]+$/g,''):'';
-  if(day>=1&&day<=31&&m&&m.v>=1000&&who&&who.split(' ').length<=3&&!/\d/.test(m.rest))list.push({who:who.replace(/(^|\s)[a-zа-яёәғқңөұүһі]/g,c=>c.toUpperCase()).slice(0,40),amount:m.v,day,plus:[...new Set(plus)].join(' + ')});else left.push(raw)}
- return list.length&&(list.length>1||!left.length)?{list,left}:null}
+const PAYW=/(^|[\s.,+:;)(])(зп|з\/п|зарплат[а-яё]*|оклад[а-яё]*|аванс[а-яё]*|бонус[а-яё]*|kpi|кпи|преми[а-яё]*|жалақы[а-яғқңіөұү]*|айлық[а-яғқңіөұү]*|сыйақы[а-яғқңіөұү]*|сыйлықақы[а-яғқңіөұү]*)(?=$|[\s.,+:;)(])/gi;
+const NOTWHO=/^(мо[йяеё]|мо[юи]|моя|мне|нам|наш[аие]?|сегодня|вчера|завтра|позавчера|пришл[аои]|приш[её]л|основн[а-яё]*|перв[а-яё]*|втор[а-яё]*|трет[а-яё]*|част[а-яё]*|половин[а-яё]*|остат[а-яё]*|январ[а-яё]*|феврал[а-яё]*|март[а-яё]*|апрел[а-яё]*|ма[йяе]|июн[а-яё]*|июл[а-яё]*|август[а-яё]*|сентябр[а-яё]*|октябр[а-яё]*|ноябр[а-яё]*|декабр[а-яё]*|қаңтар|ақпан|наурыз|сәуір|мамыр|маусым|шілде|тамыз|қыркүйек|қазан|қараша|желтоқсан|kaspi|каспи[а-яё]*|halyk|халык|банк[а-яё]*|магнум|olx|компрессор[а-яё]*|менің|маған|бүгін|кеше|доход[а-яё]*|работ[а-яё]*|квартал[а-яё]*|год[а-яё]*|новогодн[а-яё]*|годов[а-яё]*|праздничн[а-яё]*|с|со|от|к|на|из|в|у|по)$/i;
+// Зарплата работнику: {mode:'due' должен | 'paid' заплатил | 'ask' непонятно, list:[{who,amount,day,plus}],left}. Своя зарплата сюда не попадает
+function wage(text,known=[]){const LET='A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨөҰұҮүҺһІі',CAPS='[A-ZА-ЯЁӘҒҚҢӨҰҮҺІ]',has=text.search(PAYW)>=0,due=/(^|\s)(долж(?:ен|на|ны)|платить|заплатить|оплатить|оплачивать|выплатить|выплачивать|выдать|отдать|надо|нужно|төлеу|төлеуім|беруім|керек)(?=$|[\s.,:;])/i.test(text),paid=/(^|\s)(отдали?|отдала|выдали?|выдала|выплатил[аи]?|заплатил[аи]?|оплатил[аи]?|перев[её]л[аи]?|перевели|дал|дала|төледім|төледік|бердім|бердік)(?=$|[\s.,:;])/i.test(text);
+ if(/\?\s*$/.test(text)||/(^|\s)(получил[аи]?|получаю|получу|получила|пришл[аои]|приш[её]л|дали|долг[а-яё]*|взял[аи]?|занял[аи]?|мне|маған|алдым|түсті|напомн[а-яё]*|через|ч[её]рез)(?=$|[\s.,:;])/i.test(text))return null;
+ if(!has&&!due&&!/\d\s*(?:-?\s*го)?\s*(числ|күні)/i.test(text))return null;
+ let t=text.replace(/\r/g,'').replace(/[\u00a0\u202f]/g,' ').replace(new RegExp('(^|\\s)\\d{1,2}[.)]\\s+(?=['+LET+'])','g'),'\n'),L=t.split(/\n/).map(x=>x.trim()).filter(Boolean);if(L.length===1)L=L[0].split(/;|,(?!\d)|\.\s+/).map(x=>x.trim()).filter(Boolean);
+ // Продиктовано без запятых: делим перед каждым именем с большой буквы
+ if(L.length===1&&(L[0].match(/\d{2,}|тысяч|мың/gi)||[]).length>1){const P=L[0].split(new RegExp('\\s+(?='+CAPS+'[а-яёa-zәғқңөұүһі]{2})')).filter(Boolean);if(P.length>1)L=P}
+ const drop=new RegExp('(^|\\s)(?:плюс|и|а|я|мы|им|ему|ей|их|его|е[её]|вот|это|эти|этим|они|в\\s+общем|получается|каждый\\s+месяц|каждого\\s+месяца|ай\\s+сайын|долж(?:ен|на|ны)|платить|заплатить|оплатить|оплачивать|выплатить|выплачивать|выдать|отдать|надо|нужно|отдал[аи]?|выдал[аи]?|выплатил[аи]?|заплатил[аи]?|оплатил[аи]?|перев[её]л[аи]?|перевели|дал[аи]?|работник[а-яё]*|сотрудник[а-яё]*|рабочи[а-яё]*|всем|нал|наличн[а-яё]*|налом|на\\s+карту|каспи|kaspi|за|тенге|теңге|мен|төлеу[а-яі]*|төледі[мк]|берді[мк]|беруім|керек|жұмысшы[а-яғқңіөұү]*)(?=$|\\s)','gi');
+ const list=[],left=[];for(const raw of L){let x=' '+raw.replace(/^[-–—•*]\s*/,'')+' ',day=0;x=x.replace(new RegExp('\\s('+Object.keys(ORD).sort((a,b)=>b.length-a.length).join('|')+')(?:ого|ьего|ое|ые)\\s+(?=числ)','i'),(_,o)=>' '+ORD[o.toLowerCase()]+' ');
+  x=x.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого|е|ое|ші|шы|нші|ншы|інші|ыншы)?\s*(?:числ[а-яё]*|күні|күн)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});if(!day)x=x.replace(/\s(\d{1,2})\s*-?\s*(?:го|ого)(?=[\s.,;]|$)/i,(_,d)=>{day=+d;return' '});
+  const plus=[];let pre=0;x=x.replace(PAYW,(_,a,w)=>{if(/^(бонус|преми|сыйа|сыйл)/i.test(w))plus.push('бонус');else if(/^(kpi|кпи)/i.test(w))plus.push('KPI');else if(/^аванс/i.test(w))pre=1;return a+' '}).replace(/[+(),;:]/g,' ');
+  const nx=norm(x),m=/\d/.test(nx)?money(nx):null;let who=tidy((m?m.rest:nx).replace(new RegExp('[^'+LET+' .-]','g'),' '));for(let k=0;k<4;k++)who=tidy(who.replace(drop,' '));who=who.replace(/^[ .-]+|[ .-]+$/g,'');
+  const W=who?who.split(' '):[],kn=who&&known.find(n=>n.toLowerCase()===who.toLowerCase());if(day>31||!W.length||W.length>2||W.some(w=>NOTWHO.test(w))||!kn&&!new RegExp('^'+CAPS).test(who)&&!(day&&m&&has)||m&&m.v<1000||m&&/\d/.test(m.rest)||!m&&/\d/.test(nx)){if(!/^[\s.,]*$/.test(who)||/\d/.test(nx))left.push(raw);continue}
+  who=kn||person(W.map(w=>/[ую]$/i.test(w)?uncase(w,'dat'):/[а-яәғқңөұүһі]{3}(ге|ға|ке|қа)$/i.test(w)?w.slice(0,-2):w).join(' '),'',known);if(!who)continue;const o=list.find(q=>q.who===who);if(o){if(!o.amount)list.splice(list.indexOf(o),1);else continue}
+  list.push({who:who.slice(0,40),amount:m?m.v:0,day,plus:[...new Set(plus)].join(' + '),pre})}
+ if(!list.length)return null;const sums=list.filter(x=>x.amount),num=left.filter(x=>/\d/.test(x));
+ // Без слов о зарплате верим только списку: имена, суммы и числа месяца или «должен оплатить»
+ if(!has&&!(list.length>1&&!num.length&&(list.every(x=>x.amount&&x.day)||due&&/плат|плач|төле/i.test(text)&&sums.length===list.length)))return null;
+ if(!sums.length&&!due)return null;if(num.length&&list.length<2)return null;
+ const mode=paid&&!due?'paid':due||list.length>1||list[0].day?'due':'ask';if(mode==='paid'&&sums.length<list.length)return null;
+ if(mode==='ask'||mode==='paid')for(const x of list)if(!x.amount)return null;
+ return{mode,list,left:num}}
 // Накопления: «отложил 50 000», «взял из накоплений 10 000», «жинаққа 50 мың салдым». amount со знаком.
 function stash(s,today){const noun=/(^|\s)(накопл|накопит|копилк|сбережен|отложенн|жинақ|жинағ)/i.test(s),put=/(^|\s)(отложил[аи]?|накопил[аи]?|жинадым|жинадық|үнемдедім)(?=$|[\s,.!])/i.test(s);
  if(!noun&&!put||/(^|\s)(напомн|долг|қарыз|еске\s+сал)/i.test(s))return null;
@@ -131,4 +146,4 @@ function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
   return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,...(!w.date&&w.time&&!w.rep?{auto:1}:{}),kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
-if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular,staff};
+if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular,wage};
