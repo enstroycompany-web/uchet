@@ -115,6 +115,10 @@ function wage(text,known=[]){const LET='A-Za-zА-Яа-яЁёӘәҒғҚқҢңӨө
  const mode=paid&&!due?'paid':due||list.length>1||list[0].day?'due':'ask';if(mode==='paid'&&sums.length<list.length)return null;
  if(mode==='ask'||mode==='paid')for(const x of list)if(!x.amount)return null;
  return{mode,list,left:num}}
+// «отложил 100 000, из них 84 500 наличными», «отложил 50 000 наличкой и 15 500 с каспи», «отложил 50 000 наличными»
+const CASH=/(^|\s)(наличн[а-яё]*|наличк[а-яё]*|налом|нал|қолма-қол)(?=$|[\s,.!])/i;
+function mixed(text,today){if(!CASH.test(text)||!/(отложил|накоп|копилк|жина)/i.test(text))return null;const t=text.replace(/[\u00a0\u202f]/g,' '),from=/из\s+(?:них|этого)|оның/i.test(t),B=t.split(/\n|;|,(?!\d)|\s\+\s|\s+и\s+|(?=\sиз\s+(?:них|этого)\s)|\s+а\s+/i).map(x=>({c:CASH.test(x),m:money(norm(x))})).filter(x=>x.m);
+ const base=stash(norm(t.replace(new RegExp(CASH.source,'gi'),' ')),today);if(!B.length||!base||base.ask)return null;if(B.length===1)return{...base,cash:Math.abs(base.amount)};if(B.length!==2||B[0].c===B[1].c)return null;const c=B.find(x=>x.c).m.v,o=B.find(x=>!x.c).m.v,a=from?o:o+c;if(c>a)return null;return{amount:Math.sign(base.amount)*a,note:'',date:base.date,cash:c,mix:1}}
 // Накопления: «отложил 50 000», «взял из накоплений 10 000», «жинаққа 50 мың салдым». amount со знаком.
 function stash(s,today){const noun=/(^|\s)(накопл|накопит|копилк|сбережен|отложенн|жинақ|жинағ)/i.test(s),put=/(^|\s)(отложил[аи]?|накопил[аи]?|жинадым|жинадық|үнемдедім)(?=$|[\s,.!])/i.test(s);
  if(!noun&&!put||/(^|\s)(напомн|долг|қарыз|еске\s+сал)/i.test(s))return null;
@@ -149,4 +153,4 @@ function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
   return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,...(!w.date&&w.time&&!w.rep?{auto:1}:{}),kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
-if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular,wage,balance};
+if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash,regular,wage,balance,mixed};
