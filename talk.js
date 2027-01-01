@@ -70,15 +70,15 @@ function person(s,k,known=[]){let p=tidy(s);for(let i=0;i<3;i++)p=tidy(p.replace
  const l=p.toLowerCase(),hit=known.find(n=>n.toLowerCase()===l)||known.find(n=>{const a=n.toLowerCase().split(' ')[0],b=l.split(' ')[0],q=Math.max(3,a.length-1);return a.slice(0,q)===b.slice(0,q)&&Math.abs(a.length-b.length)<=2});
  return hit||cap(p.split(' ').slice(0,3).map(w=>k?uncase(w,k):w).join(' '))}
 const isQ=s=>/\?\s*$/.test(s)||/^(сколько|кто|кому|у\s+кого|какая|какой|какие|покажи|где)(\s|$)/i.test(s)||/(^|\s)(қанша|кім|кімге|кімнен)(\s|$)/i.test(s);
-const KF=/(^|\s)(?:мен|біз|маған|менен|менің|оған|одан|ақша|ақшаны|ақшасын|бәрін|барлығын|толық|түгел|бөлігін|қарыз|қарызға|қарызын|қарызы|қарызды|қарызбын|қарызбыз|қарыздар|қарызым|алды|алдым|алдық|алған|берді|бердім|бердік|беріп|алып|қайтарды|қайтардым|қайтардық|қайтарып|болды|болып|тұр|бар|екен|керек|беруім|беруі|сұрап|дейін)(?=$|\s)/gi;
+const KF=/(^|\s)(?:мен|біз|маған|менен|менің|оған|одан|ақша|ақшаны|ақшасын|бәрін|барлығын|толық|түгел|бөлігін|қарыз|қарызға|қарызын|қарызы|қарызды|қарызбын|қарызбыз|қарыздар|қарызым|алды|алдым|алдық|алған|берді|бердім|бердік|беріп|алып|қайтарды|қайтардым|қайтардық|қайтарып|болды|болып|тұр|бар|екен|керек|беруім|беруі|береді|беремін|қайтарады|қайтарамын|қайтаруы|сұрап|дейін)(?=$|\s)/gi;
 const kcase=w=>w.length<5?w:w.replace(/(?:[нтд][ае]н|[ғг][ае]|[қк][ае]|[нтд][ыі]ң)$/i,'')===w?w.replace(/([аеіыу]м)[ае]$/i,'$1'):w.replace(/(?:[нтд][ае]н|[ғг][ае]|[қк][ае]|[нтд][ыі]ң)$/i,'');
 // Долги по-казахски: «Асхат 50 000 қарызға алды 3 күнге», «мен Асхаттан 100 мың қарызға алдым»
 function ktalk(s,tel,today,theirs,mine){const back=/(^|\s)(қайтар(ды|дым|дық)|қайтарып\s+(берді|бердім|алдым))(?=$|[\s,.!])/i.test(s),my=back?/қайтард[ыі][мқ]|қайтарып\s+бердім/i.test(s):/қарызбын|қарызбыз|қарыздармын|қарызым|алдым|алдық/i.test(s),list=back?(my?mine:theirs):[...theirs,...mine];
- const name=(r,c)=>{let p=r;for(let i=0;i<4;i++)p=tidy(p.replace(KF,' '));const same=list.find(n=>n.toLowerCase()===p.toLowerCase());if(same||!p)return same||'';if(c){const a=p.split(' ').slice(0,3);a.push(kcase(a.pop()));p=a.join(' ')}return person(p,'',list)};
+ const name=(r,c)=>{let p=tidy(r.replace(/[,.;!]/g,' '));for(let i=0;i<4;i++)p=tidy(p.replace(KF,' '));const same=list.find(n=>n.toLowerCase()===p.toLowerCase());if(same||!p)return same||'';if(c){const a=p.split(' ').slice(0,3);a.push(kcase(a.pop()));p=a.join(' ')}return person(p,'',list)};
  if(back){const a=money(s),who=name(a?a.rest:s,my||/қайтарып\s+алдым/i.test(s));return who&&(/қарыз/i.test(s)||list.includes(who))?{debts:[],paid:[{who,amount:a?a.v:0,mine:my}],tasks:[]}:null}
  let q=' '+s+' ',due='';const g=q.match(/\s(?:(\d+)\s+)?(күн|апта|ай|жыл)(?:ға|ге)(?:\s+дейін)?(?=\s|[,.!])/i);if(g){due=term(+g[1]||1,KU[g[2].toLowerCase()],today);q=q.replace(g[0],' ')}
  if(!due){const w=dates(tidy(q),today,1);if(w.date){due=w.date;q=w.rest}}
- const a=money(tidy(q));if(!a)return{ask:'Напишите имя и сумму, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
+ const a=money(tidy(q));if(!a)return{ask:'Не хватает суммы. Допишите её, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
  const who=name(a.rest,my||/берд[іi][мк]/i.test(s)||/қарызы(\s|$)/i.test(s));
  if(!who)return{ask:'Не понял имя. Напишите так: «Данияр взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
  return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
@@ -97,19 +97,23 @@ function stash(s,today){const noun=/(^|\s)(накопл|накопит|копи�
 function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
  s=tidy(s.replace(/(?:\+7|(?<!\d)8|(?<!\d)7)[\s(-]*\d{3}[\s)-]*\d{3}[\s-]*\d\d[\s-]*\d\d(?!\d)/,m=>{tel=m.trim();return' '}));
  if(/(^|\s)(қарыз|қайтар)/i.test(s)){const k=ktalk(s,tel,today,theirs,mine);if(k)return k}
- const known=[...theirs,...mine],back=/(^|\s)(вернул[аи]?|отдал[аи]?|возвратил[аи]?|қайтарды)(\s|$)/i.test(s),lend=/(^|\s)(долг[а-яё]*|взаймы|одолжил[аи]?|занял[аи]?|должен|должна|должны|қарыз[а-яё]*)(\s|$)/i.test(s);
+ const was=s,own=/(^|\s)(взаймы|одолжил[аи]?|занял[аи]?|в\s+долг)(\s|$)/i,ret=/(^|\s)(вернуть|верн[её]т|вернут|верну|возвратить|возвратит|возвращает|возврат|отдать|отдаст|отдам)(?=$|[\s,.!])/i;
+ // «взял у меня 50 тысяч», «взял деньги, вернёт через 5 дней»: слова «долг» нет, но это долг
+ const took=/(^|\s)взял[аи]?(\s|$)/i.test(s),gave=/(^|\s)дал[аи]?(\s|$)/i.test(s),hard=took&&(/(^|\s)у\s+меня(\s|$)/i.test(s)||ret.test(s)||/взял[аи]?\s+(у\s+\S+\s+)?(деньги|денег)(\s|$)/i.test(s))||gave&&ret.test(s)||/обещал[аи]?\s+(вернуть|отдать|возвратить)/i.test(s),soft=!hard&&took&&(/(^|\s)взял[аи]?\s+у\s+/i.test(s)||new RegExp('^(?!я\\s)[а-яёa-zәғқңөұүһі]+\\s+взял[аи]?\\s.*\\sна\\s+(?:\\d+\\s+)?'+UNIT+END,'i').test(s+' '));
+ const known=[...theirs,...mine],back=/(^|\s)(вернул[аи]?|отдал[аи]?|возвратил[аи]?|қайтарды)(\s|$)/i.test(s),lend=/(^|\s)(долг[а-яё]*|взаймы|одолжил[аи]?|занял[аи]?|должен|должна|должны|қарыз[а-яё]*)(\s|$)/i.test(s)||hard||soft;
  if(back){const a=money(s),r=a?a.rest:s,m=r.match(/^(.*?)(?:^|\s)(?:вернул[аи]?|отдал[аи]?|возвратил[аи]?)(?:\s+(.*))?$/i);
   if(m){const L=tidy(m[1]||''),R=tidy(m[2]||''),my=!L||/^я$/i.test(L),list=my?mine:theirs,who=my?person(R,'dat',list):person(L,'',list);
-   if(who&&(lend||list.includes(who)))return{debts:[],paid:[{who,amount:a?a.v:0,mine:my}],tasks:[]}}}
+   if(who&&(lend||list.includes(who)||a&&!my&&!who.includes(' ')&&/^[А-ЯЁӘҒҚҢӨҰҮҺІ][а-яёәғқңөұүһі]+\s+(вернул|отдал|возвратил)/.test(was)))return{debts:[],paid:[{who,amount:a?a.v:0,mine:my}],tasks:[]}}}
  if(lend&&!back){let due='',q=' '+s+' ';const g=q.match(new RegExp('\\sна\\s+(?:(\\d+)\\s+)?'+UNIT+END,'i'));if(g){due=term(+g[1]||1,g[2],today);q=q.replace(g[0],' ')}
   if(!due){const w=dates(tidy(q),today,1);if(w.date){due=w.date;q=w.rest}}
-  const a=money(tidy(q));if(!a)return{ask:'Напишите имя и сумму, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
-  const r=a.rest;let m,who='',my=false;
+  const a=money(tidy(q));if(!a)return soft?null:{ask:'Не хватает суммы. Допишите её, например: «Данияр взял в долг 300 тысяч на 3 дня».'};
+  let r=tidy(a.rest.replace(/[,.;!]/g,' ')),z=new RegExp('(^|\\s)(?:должен|должна|должны|обещал[аи]?)\\s+(?:мне\\s+|будет\\s+)?(вернуть|верн[её]т|вернут|верну|возвратить|возвратит|возвращает|возврат|отдать|отдаст|отдам)(?=$|\\s)','gi');r=tidy(r.replace(z,own.test(r)||took||gave?' ':' должен '));for(let i=0;i<3;i++)r=tidy(r.replace(/(^|\s)(?:вернуть|верн[её]т|вернут|верну|возвратить|возвратит|возвращает|возврат|отдать|отдаст|отдам|обещал[аи]?|сказал[аи]?|что|обратно|назад|потом|срок|сроком|деньги|денег)(?=$|\s)/gi,' '));let m,who='',my=false;
   if((m=r.match(/(?:^|\s)у\s+(?!меня)(.+)$/i))&&/(^|\s)(я|взял|занял|взяли|заняли|должен)(\s|$)/i.test(r)){my=true;who=person(m[1].replace(/(^|\s)(взял|занял)[аи]?(\s|$)/i,' '),'gen',known)}
   else if(m=r.match(/^я\s+(?:должен|должна)\s*(.*)$/i)){my=true;who=person(m[1],'dat',known)}
   else if(m=r.match(/^(?:я\s+)?(?:дал|одолжил|занял)[аи]?\s+(.*)$/i))who=person(m[1],'dat',known);
   else if(m=r.match(/^(.+?)\s+(?:взял|занял|должен|должн|одолжил)[а-я]*(?:\s|$)/i))who=person(m[1],'',known);
   else if((m=r.match(/^(?:должен|должна)\s+(.*)$/i))){my=true;who=person(m[1],'dat',known)}
+  if(soft&&(!who||who.includes(' ')))return null;
   if(!who||/^я$/i.test(who))return{ask:'Не понял имя. Напишите так: «Данияр взял в долг 300 тысяч на 3 дня» или «я взял в долг у Асхата 100 тысяч».'};
   return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
  if(/(^|\s)(напомн|встреч|созвон|позвон|заплатить|оплатить|купить|надо|нужно|не забыть|кажд|завтра|послезавтра|через|кездесу|еске\s+сал|ескерт|қоңырау|төлеу|керек|ұмытпа)/i.test(s)&&!/(^|\s)сдал/i.test(s)){const w=dates(s,today,1);let t=tidy(w.rest.replace(/^(напомни(?:ть|те)?|напоминание|надо|нужно|не забыть)(\s+мне)?(\s+что)?\s*/i,'').replace(/(^|\s)(деп\s+)?(маған\s+)?(еске\s+сал[а-яіңғқ]*|ескерт(ші|іңіз|іңізші)?)(?=$|\s)/gi,' ').replace(/^\s*маған\s+/i,''));
