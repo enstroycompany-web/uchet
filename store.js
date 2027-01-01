@@ -20,5 +20,6 @@ window.store={save,ready:load,size:()=>mem.size,
  dump:()=>({app:'moy-uchet',v:1,at:new Date().toISOString(),docs:Object.fromEntries([...mem].map(([k,v])=>[k,copy(v)]))}),
  async restore(j){if(j?.app!=='moy-uchet'||!j.docs||typeof j.docs!=='object')throw Error('format');await load;const L=Object.entries(j.docs).filter(([p,v])=>okPath(p)&&v&&typeof v==='object'&&!Array.isArray(v));if(!L.length)throw Error('empty');
   await run('docs','readwrite',s=>{for(const[p,v]of L)s.put(copy(v),p)});for(const[p,v]of L)mem.set(p,copy(v));fire(L.map(x=>x[0]));return L.length},
+ wipe:async()=>{await load;await run('photos','readwrite',s=>s.clear());await run('docs','readwrite',s=>s.clear());mem.clear()},
  photos:()=>run('photos','readonly',s=>s.getAll()),addPhoto:x=>run('photos','readwrite',s=>s.put(x)),delPhoto:id=>run('photos','readwrite',s=>s.delete(id))};
 }
