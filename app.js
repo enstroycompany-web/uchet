@@ -59,6 +59,9 @@ function drawLog(){const by={};
 // Ответ всплывает над полем ввода и не закрывает иконки. Переписка не сохраняется.
 let ct;function showCard(c,ms){card=c;clearTimeout(ct);drawCard();if(ms)ct=setTimeout(()=>{card=null;drawCard()},ms)}
 const row=o=>{const x=find(o.id);return x?line({...x,k:x.cat,cat:lab(x.cat)+', '+dname(x.date)},`data-id="${esc(x.id)}"`):''};
+// Ответ уходит сам; вопрос, ошибка или дубль ждут, пока нажмут в любом месте экрана или начнут писать
+const hush=()=>{if(card&&!card.wait&&!busy)showCard(null)};
+document.addEventListener('pointerdown',e=>{if(!card)return;if(e.target.closest?.('#card')){clearTimeout(ct);return}if(!e.target.closest?.('#cf,dialog'))hush()});$('say').addEventListener('input',hush);
 function drawCard(){const c=card,e=$('card');e.hidden=!c||tab!=='chat';e.classList.toggle('red',!!c?.red);if(!c)return e.innerHTML='';const it=c.items||[],d=c.dups||[];
  e.innerHTML=(c.wait?'':'<button class="x" data-x="1" aria-label="Закрыть">✕</button>')+(c.t?`<div class="tx">${esc(c.t)}</div>`:'')+it.map(row).join('')+(it.length?`<div class="tot">${esc(totals(it.map(o=>find(o.id)).filter(Boolean)))}${buys.filter(b=>it.some(o=>o.cat===b.cat)&&bok(b)&&b.total>paid(b)).map(b=>'\n'+esc(b.name)+', осталось оплатить: '+fmt(b.total-paid(b))).join('')}</div>`:'')
  +(d.length?`<div style="margin-top:8px"><b>Уже есть в учёте, второй раз не записал:</b>${d.map(x=>line({...x,k:x.cat,cat:lab(x.cat)+', '+dname(x.date)},'disabled')).join('')}<div class="row" style="margin-top:10px"><button class="b p g" data-x="1">Верно, не надо</button><button class="b" data-dup="1">Записать ещё раз</button></div></div>`:'')}
@@ -144,7 +147,7 @@ async function putDebts(j,acc){for(const b of j.buys){const o=buys.find(x=>x.cat
 const now0=()=>({debts:[],paid:[],buys:[]});
 const loose=s=>parse(s,today(),book);
 async function one(text,image,acc){const s=norm(text);
- try{if(isQ(s)){const a=reckon(s);if(a.startsWith('Осталось отдать'))acc.red=1;acc.t.push(a);return}
+ try{if(isQ(s)){const a=reckon(s);acc.q=1;if(a.startsWith('Осталось отдать'))acc.red=1;acc.t.push(a);return}
   const v=stash(s,today());if(v){if(v.ask){acc.t.push(v.ask);return}
    const P=text.split(/\n|;|,\s+/).filter(x=>x.trim());if(P.length>1&&P.every(x=>/\d/.test(x))){for(const x of P)await one(x,null,acc);return}
    if(v.amount<0&&-v.amount>stot()){acc.t.push(few(stot()));return}if(!await saveOp(v)){acc.t.push('Не удалось сохранить.');return}
@@ -171,9 +174,9 @@ function reckon(s){if(/накоп|копилк|отлож|сбереж|жина[
  const g=guess(s.replace(/сколько|потрат[а-яё]*|ушло|за|на|қанша|кетті|жұмсадым|жұмсалды|айда/gi,' '));if(g&&g.cat!=='Прочие расходы')return lab(g.cat)+', '+N+': '+fmt(r.filter(x=>x.cat===g.cat).reduce((a,x)=>a+x.amount,0));
  const by={};for(const x of r)if(x.type==='out')by[x.cat]=(by[x.cat]||0)+x.amount;return'Всего расходов, '+N+': '+fmt(sum(r,'out'))+'\n'+Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([c,v])=>lab(c)+': '+fmt(v)).join('\n')}
 const fin=acc=>{const n=acc.items.length,o=acc.items.filter(x=>x.type==='out');if(n)acc.t.unshift('Записал'+(n>1?', записей: '+n+(o.length>1?', всего '+fmt(sum(o,'out')):''):''));if(acc.cal)acc.t.push('Чтобы телефон напомнил, откройте «Планы» и нажмите «В календарь».');
- const quiet=n&&!acc.dups.length&&acc.t.length===1;acc.t=acc.t.join('\n');say('a',acc.t);fresh=new Set(acc.items.map(x=>x.cat));
+ const bad=/(^|\n)(Не |Напишите|Этот долг|Вы должны .*больше|.* должен .*больше|В накоплениях только)/.test(acc.t.join('\n')),stay=acc.q||bad||acc.dups.length,ms=stay?0:acc.t.length>1||acc.t.join('').length>60?8000:5000;if(!n&&acc.t.length===1&&acc.src&&/Не записано: «/.test(acc.t[0])&&!$('say').value){$('say').value=acc.src;grow()}acc.t=acc.t.join('\n');say('a',acc.t);fresh=new Set(acc.items.map(x=>x.cat));
  if(n){if(book!=='all'&&acc.items.some(x=>bookOf(x.cat)!==book))book='all';if(acc.items.every(x=>x.date.slice(0,7)!==month))month=acc.items[0].date.slice(0,7);watch()}
- setBusy(false);draw();showCard(acc,quiet?7000:0);if(n){$('hh').scrollIntoView({block:'start'});setTimeout(()=>{fresh=new Set;drawLog()},9000)}};
+ setBusy(false);draw();showCard(acc,ms);if(n){$('hh').scrollIntoView({block:'start'});setTimeout(()=>{fresh=new Set;drawLog()},9000)}};
 const acc0=()=>({t:[],items:[],dups:[]});
 $('card').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.x)return showCard(null);if(b.dataset.id){const x=find(b.dataset.id);if(x)open(x,'db');return}
  if(b.dataset.dup){b.disabled=true;const r=await save(card.dups);if(r){const a=acc0();a.items=r;fin(a)}else b.disabled=false}};
@@ -182,7 +185,7 @@ const ready=()=>{if(db)return true;toast('Ещё подключаюсь. Поп�
 async function unpack(t){const b=Uint8Array.from(atob(decodeURIComponent(t.replace(/%(?![0-9a-f]{2})/gi,'')).replace(/^[\s\S]*?uchet1\s*:/i,'').replace(/[^A-Za-z0-9+/=]/g,'')),c=>c.charCodeAt(0));return JSON.parse(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate'))).text())}
 async function go(){if(rec){try{rec.abort()}catch{}}const text=$('say').value.trim();if(!text||busy||!ready())return;
  if(/^\W*uchet1\s*:/i.test(text)){$('say').value='';grow();setBusy(true);try{const n=await store.restore(await unpack(text));setBusy(false);hint();draw();showCard({t:'Готово. Перенесено записей: '+n});$('hh').scrollIntoView({block:'start'})}catch{setBusy(false);showCard({t:'Код вставлен не полностью. Скопируйте его ещё раз целиком.'})}return}
- $('say').value='';grow();setBusy(true);say('u',text);showCard({t:'Записываю…',wait:1});const a=acc0();await one(text,null,a);fin(a)}
+ $('say').value='';grow();setBusy(true);say('u',text);showCard({t:'Записываю…',wait:1});const a=acc0();a.src=text;await one(text,null,a);fin(a)}
 const grow=()=>{const e=$('say');e.style.height='auto';e.style.height=Math.min(130,e.scrollHeight+2)+'px'};$('say').oninput=grow;
 async function shrink(f){const u=URL.createObjectURL(f);try{const i=new Image;i.src=u;await i.decode();const k=Math.min(1,2000/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);return await new Promise((r,j)=>c.toBlob(b=>b?r(b):j(),'image/jpeg',.92))}finally{URL.revokeObjectURL(u)}}
 // Голос. Кнопка пробует распознавание самого телефона; если его нет, открывает клавиатуру с её микрофоном.
@@ -218,7 +221,7 @@ $('xf').onsubmit=async e=>{e.preventDefault();if(busy)return;const er=t=>$('x-er
  setBusy(true);const a=acc0();await put(L,[],a);if(!a.items.length&&!a.dups.length){er(a.t[0]||'Не удалось сохранить.');setBusy(false);return}const p=px;$('xd').close();await gone(p);fin(a);if(phs.length&&!a.dups.length)openPh(phs[0])};
 // Резервная копия
 const lastKey='uchet-copy',lastAt=()=>{try{return+localStorage.getItem(lastKey)||0}catch{return 0}};
-$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+(LANG==='kk'?new Date(l).getDate()+' '+MNK[new Date(l).getMonth()].toLowerCase()+' '+new Date(l).getFullYear():new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})):'Копий ещё не было.';$('k-last').textContent+=' Версия программы: 16.';ocrReady(false).then(o=>$('k-ocr').textContent=o?'Чтение чеков без интернета: готово.':'Чтение чеков ещё скачивается, нужен интернет.');$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
+$('bk').onclick=()=>{const l=lastAt();$('k-last').textContent=l?'Последняя копия: '+(LANG==='kk'?new Date(l).getDate()+' '+MNK[new Date(l).getMonth()].toLowerCase()+' '+new Date(l).getFullYear():new Date(l).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric'})):'Копий ещё не было.';$('k-last').textContent+=' Версия программы: 17.';ocrReady(false).then(o=>$('k-ocr').textContent=o?'Чтение чеков без интернета: готово.':'Чтение чеков ещё скачивается, нужен интернет.');$('kd').showModal()};$('k-x').onclick=()=>$('kd').close();
 $('k-save').onclick=async()=>{try{await store.save({filename:'moy-uchet-kopiya-'+today()+'.json',data:new Blob([JSON.stringify(store.dump())],{type:'application/json'})});try{localStorage.setItem(lastKey,Date.now())}catch{}$('kd').close();hint();toast('Копия готова')}catch{toast('Копия не сохранена.')}};
 $('k-load').onclick=()=>$('k-file').click();
 $('k-file').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const n=await store.restore(JSON.parse(await f.text()));$('kd').close();hint();toast('Загружено записей: '+n)}catch(x){toast('Это не копия «Мой учёт» или файл повреждён.')}};
