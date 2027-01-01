@@ -1,7 +1,9 @@
 // Хранит программу в телефоне. Записей пользователя здесь нет: они в IndexedDB.
-const V='uchet-24',FILES=['./','index.html','lang.js','lock.js','logic.js','talk.js','art.js','scan.js','store.js','cal.html','cal.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
+const V='uchet-25',FILES=['./','index.html','lang.js','lock.js','logic.js','talk.js','art.js','scan.js','store.js','cal.html','cal.js','app.js','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES.map(f=>new Request(f,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('uchet-')&&x!==V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
+// Android «Поделиться»: складываем присланный чек в кэш телефона и открываем программу
+async function take(req){try{const f=await req.formData(),c=await caches.open('share-1');for(const k of await c.keys())await c.delete(k);let i=0;for(const x of f.getAll('file'))if(x&&x.size&&i<10)await c.put(new URL('share-1/'+i++,location.href).href,new Response(x,{headers:{'content-type':x.type||'application/octet-stream','x-name':encodeURIComponent(x.name||'')}}));const t=['title','text','url'].map(k=>f.get(k)).filter(Boolean).join(' ').trim();if(!i&&t)await c.put(new URL('share-1/text',location.href).href,new Response(t))}catch{}return Response.redirect(new URL('./?share=1',location.href).href,303)}
+self.addEventListener('fetch',e=>{if(e.request.method==='POST'&&new URL(e.request.url).origin===location.origin&&new URL(e.request.url).pathname.endsWith('/share'))return e.respondWith(take(e.request));if(e.request.method!=='GET'||new URL(e.request.url).origin!==location.origin)return;
  if(new URL(e.request.url).pathname.includes('/ocr/'))return e.respondWith(caches.open('ocr-1').then(async c=>(await c.match(e.request,{ignoreSearch:true}))||fetch(e.request)));
  e.respondWith(caches.open(V).then(async c=>(await c.match(e.request,{ignoreSearch:true}))||(e.request.mode==='navigate'&&await c.match('index.html'))||fetch(e.request)))});
