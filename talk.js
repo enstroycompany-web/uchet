@@ -57,6 +57,7 @@ function dates(text,today,dir){let s=' '+text+' ',date='',time='',rep='';const d
  if(!date)take(new RegExp('\\s(?:до\\s+|на\\s+)?(позавчера|вчера|сегодня|послезавтра|завтра|бүгін|кеше|ертең)'+END,'i'),m=>{date=addDays(today,{позавчера:-2,вчера:-1,кеше:-1,сегодня:0,бүгін:0,завтра:1,ертең:1,послезавтра:2}[m[1].toLowerCase()])});
  if(!date&&dir>0)take(new RegExp('\\sчерез\\s+(?:(\\d+)\\s+)?'+UNIT+END,'i'),m=>{date=term(+m[1]||1,m[2],today)});
  if(!date)take(/\s(?:в|во|до)\s+(понедельник|вторник|сред[ауы]|четверг|пятниц[ауы]|суббот[ауы]|воскресень[ея])(?:а)?(?=$|[\s,.!?])/i,m=>{const k=['вос','пон','вто','сре','чет','пят','суб'].indexOf(m[1].slice(0,3).toLowerCase()),[y,mm,d]=today.split('-').map(Number),c=new Date(y,mm-1,d).getDay();let n=(k-c+7)%7;date=addDays(today,dir>0?n||7:n?n-7:0)});
+ if(dir>0){const PD={утром:'утра',днём:'дня',днем:'дня',вечером:'вечера',ночью:'ночи'};s=s.replace(/(\s)(утром|дн[её]м|вечером|ночью)\s+(?:в\s+(\d{1,2})(?::(\d\d))?|(\d{1,2}):(\d\d))(?=$|[\s,.!?])(?!\s*\d)/i,(_,b,p,h,m,h2,m2)=>`${b}в ${h||h2}${(m||m2)?':'+(m||m2):''} ${PD[p.toLowerCase()]}`).replace(/(^|\s)(?<!(?:^|\s)в\s)(\d{1,2}):(\d\d)(?=$|[\s,.!?])/,(_,b,h,m)=>`${b}в ${h}:${m}`)}
  if(dir>0)take(new RegExp('\\sв\\s+(\\d{1,2})(?:[:.\\s](\\d\\d)(?!\\d))?(?:\\s*час[а-яё]*)?(?:\\s+(утра|дня|вечера|ночи))?'+END,'i'),m=>{let h=+m[1];const p=(m[3]||'').toLowerCase();if((p==='дня'||p==='вечера')&&h<12||!p&&!m[2]&&h>0&&h<7)h+=12;if(h>23||+(m[2]||0)>59)return false;time=pad(h)+':'+(m[2]||'00')});
  return{date,time,rep,rest:tidy(s)}}
 const MONEY=/(\d{1,3}(?:\s\d{3})+|\d+(?:[.,]\d+)?)\s*(к(?![а-яё])|тыс(?:яч[аи]?)?\.?|тыщ[аи]?|мың|млн\.?)?\s*(?:₸|тенге|теңге|тг\.?)?(?=$|[\s,.!?])/i;
@@ -109,6 +110,6 @@ function talk(raw,today,theirs=[],mine=[]){let s=norm(raw),tel='';
   return{debts:[{who,tel,amount:a.v,due,mine:my}],paid:[],tasks:[]}}
  if(/(^|\s)(напомн|встреч|созвон|позвон|заплатить|оплатить|купить|надо|нужно|не забыть|кажд|завтра|послезавтра|через|кездесу|еске\s+сал|ескерт|қоңырау|төлеу|керек|ұмытпа)/i.test(s)&&!/(^|\s)сдал/i.test(s)){const w=dates(s,today,1);let t=tidy(w.rest.replace(/^(напомни(?:ть|те)?|напоминание|надо|нужно|не забыть)(\s+мне)?(\s+что)?\s*/i,'').replace(/(^|\s)(деп\s+)?(маған\s+)?(еске\s+сал[а-яіңғқ]*|ескерт(ші|іңіз|іңізші)?)(?=$|\s)/gi,' ').replace(/^\s*маған\s+/i,''));
   if(!t)return{ask:'Напишите, о чём напомнить, например: «завтра в 15:00 встреча с клиентом».'};
-  return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
+  return{debts:[],paid:[],tasks:[{text:t[0].toUpperCase()+t.slice(1),due:w.date||(w.time||w.rep?today:''),time:w.time,rep:w.rep,...(!w.date&&w.time&&!w.rep?{auto:1}:{}),kind:/встреч|созвон|кездес/i.test(t)?'meet':'todo'}]}}
  return null}
 if(typeof module!=='undefined')module.exports={dates,talk,money,norm,isQ,tidy,kz,stash};
