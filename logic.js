@@ -87,12 +87,12 @@ const nextMonth=s=>{const[y,m,d]=s.split('-').map(Number),e=new Date(y,m+1,0).ge
 const soonDebt=(d,t)=>!!d.due&&daysTo(d.due,t)<=(d.date&&daysTo(d.due,d.date)>=14?3:1);
 // Планы: встречи и напоминания
 const okTime=s=>/^([01]\d|2[0-3]):[0-5]\d$/.test(s||'');
-const plan=t=>({text:String(t?.text||'').trim().slice(0,300),due:okDate(t?.due)?t.due:'',time:okDate(t?.due)&&okTime(t?.time)?t.time:'',kind:t?.kind==='meet'?'meet':'todo',done:!!t?.done,at:+t?.at||Date.now(),...(t?.rep==='month'&&okDate(t?.due)?{rep:'month',day:t.day>=1&&t.day<=31?+t.day:+t.due.slice(8)}:{})});
+const plan=t=>({text:String(t?.text||'').trim().slice(0,300),due:okDate(t?.due)?t.due:'',time:okDate(t?.due)&&okTime(t?.time)?t.time:'',kind:t?.kind==='meet'?'meet':'todo',done:!!t?.done,at:+t?.at||Date.now(),...(t?.cal&&okDate(t?.due)?{cal:1}:{}),...(t?.rep==='month'&&okDate(t?.due)?{rep:'month',day:t.day>=1&&t.day<=31?+t.day:+t.due.slice(8)}:{})});
 // Следующий месяц для повтора: число day, а если его нет в месяце — последнее.
 const nextRep=t=>{const[y,m]=t.due.split('-').map(Number),e=new Date(y,m+1,0).getDate();return iso(new Date(y,m,Math.min(t.day,e)))};
 const late=(t,now)=>!t.done&&!!t.due&&(t.due+' '+(t.time||'99'))<iso(now)+' '+pad(now.getHours())+':'+pad(now.getMinutes());
 function ics(t){const q=s=>s.replace(/\\/g,'\\\\').replace(/[,;]/g,'\\$&').replace(/\r?\n/g,'\\n'),d=t.due.replace(/-/g,''),[y,m,x]=t.due.split('-').map(Number);let when,al;
- if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=t.kind==='meet'?'-PT1H':'PT0M'}
- else{when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${iso(new Date(y,m-1,x+1)).replace(/-/g,'')}`;al='PT9H'}
- return`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Moy uchet//RU\r\nBEGIN:VEVENT\r\nUID:${t.id}@moy-uchet\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}\r\n${when}${t.rep==='month'?'\r\nRRULE:FREQ=MONTHLY':''}\r\nSUMMARY:${q(t.text)}\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${q(t.text)}\r\nTRIGGER:${al}\r\nEND:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
+ if(t.time){const[h,n]=t.time.split(':').map(Number),e=new Date(y,m-1,x,h,n+(t.kind==='meet'?60:15));when=`DTSTART:${d}T${t.time.replace(':','')}00\r\nDTEND:${iso(e).replace(/-/g,'')}T${pad(e.getHours())}${pad(e.getMinutes())}00`;al=t.kind==='meet'?['-PT1H','PT0M']:['PT0M']}
+ else{when=`DTSTART;VALUE=DATE:${d}\r\nDTEND;VALUE=DATE:${iso(new Date(y,m-1,x+1)).replace(/-/g,'')}`;al=['PT9H']}
+ return`BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Moy uchet//RU\r\nBEGIN:VEVENT\r\nUID:${t.id}@moy-uchet\r\nDTSTAMP:${new Date().toISOString().replace(/[-:]|\.\d+/g,'')}\r\n${when}${t.rep==='month'?'\r\nRRULE:FREQ=MONTHLY':''}\r\nSUMMARY:${q(t.text)}${al.map(a=>`\r\nBEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${q(t.text)}\r\nTRIGGER:${a}\r\nEND:VALARM`).join('')}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n`}
 if(typeof module!=='undefined')module.exports={num,parse,clean,okDate,shift,guess,rents,taxOf,saysTax,debt,owed,daysTo,nextMonth,soonDebt,buy,split,plan,nextRep,ics,BIZ,setBiz,lab};
